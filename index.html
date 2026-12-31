@@ -7,67 +7,71 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Air Piano</title>
+<title>Piano Tiles</title>
 <style>
   html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;background:#000;overflow:hidden;
     overscroll-behavior:none;touch-action:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
     color:#fff;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   canvas{position:fixed;left:0;top:0;display:block;z-index:1}
+  #hud{position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top));display:flex;align-items:flex-start;
+    justify-content:flex-start;padding:0 16px;z-index:6;pointer-events:none;direction:ltr}
+  #scrim{position:fixed;left:0;right:0;top:0;height:120px;z-index:5;pointer-events:none;
+    background:linear-gradient(180deg,rgba(0,0,0,.8) 0%,rgba(0,0,0,.35) 60%,rgba(0,0,0,0) 100%)}
+  #score{font-size:44px;font-weight:800;line-height:1;color:#ffd27a;text-shadow:0 0 22px rgba(255,170,70,.6);
+    font-variant-numeric:tabular-nums}
+  #streak{font-size:15px;font-weight:700;color:#7dff9a;margin-top:6px;opacity:0;transition:opacity .2s}
+  #streak.on{opacity:1}
+  #best{font-size:12px;color:#8d7d64;letter-spacing:.5px;margin-top:4px}
+  #bar{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;
+    justify-content:center;gap:14px;z-index:6;direction:ltr}
+  #style{width:42px;height:42px;border-radius:50%;border:1px solid rgba(120,255,150,.35);background:rgba(10,26,14,.72);
+    color:#7dff9a;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0}
+  #mute{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,200,120,.3);background:rgba(30,20,8,.72);
+    color:#ffd27a;font-size:18px;display:flex;align-items:center;justify-content:center;padding:0}
   #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:16px;background:radial-gradient(circle at 50% 35%,#241405 0%,#000 72%);text-align:center;padding:26px;
     padding-top:calc(26px + env(safe-area-inset-top));padding-bottom:calc(26px + env(safe-area-inset-bottom));z-index:10}
-  #start h1{margin:0;font-size:27px;font-weight:700;letter-spacing:.5px;
+  #start h1{margin:0;font-size:30px;font-weight:800;letter-spacing:.5px;
     background:linear-gradient(90deg,#ffd27a,#ff8a3d 60%,#ffe6b0);-webkit-background-clip:text;background-clip:text;color:transparent}
-  #start p{margin:0;font-size:14px;line-height:1.75;color:#c8b79a;max-width:330px}
-  #go{margin-top:4px;border:0;border-radius:999px;padding:16px 40px;font-size:18px;font-weight:700;color:#1a0d02;
+  #start p{margin:0;font-size:14px;line-height:1.8;color:#c8b79a;max-width:330px}
+  #songs{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;max-width:340px}
+  .song{flex:0 0 auto;border:1px solid rgba(255,200,120,.4);border-radius:999px;padding:11px 18px;font-size:15px;
+    font-weight:700;color:#ffd27a;background:rgba(34,20,8,.75)}
+  .song:active{transform:scale(.97);background:rgba(60,34,10,.9)}
+  .song small{display:block;font-size:10px;font-weight:600;color:#a08a6a;letter-spacing:.4px}
+  #songchip{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    font-size:11px;color:#a08f70;letter-spacing:.6px;z-index:6;pointer-events:none;display:none}
+  #pick{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,200,120,.3);background:rgba(30,20,8,.72);
+    color:#ffd27a;font-size:16px;display:none;align-items:center;justify-content:center;padding:0}
+  #go{margin-top:6px;border:0;border-radius:999px;padding:17px 44px;font-size:18px;font-weight:800;color:#1a0d02;
     background:linear-gradient(90deg,#ffe6b0,#ffb347 50%,#ff8a3d);box-shadow:0 0 30px rgba(255,150,60,.55);cursor:pointer}
   #go:active{transform:scale(.97)}
-  #hint{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:13px;
-    color:#b9a98f;pointer-events:none;transition:opacity .5s;z-index:5;padding:0 20px;line-height:1.6}
-  #bar{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;
-    justify-content:center;gap:14px;padding:0 16px;z-index:6;direction:ltr}
-  #note{font-size:26px;font-weight:700;letter-spacing:1px;color:#ffd27a;min-width:78px;text-align:center;
-    text-shadow:0 0 18px rgba(255,170,70,.65);font-variant-numeric:tabular-nums}
-  #notelab{font-size:11px;color:#8d7d64;text-align:center;letter-spacing:.5px}
-  #style{width:40px;height:40px;border-radius:50%;border:1px solid rgba(120,255,150,.35);background:rgba(10,26,14,.7);
-    color:#7dff9a;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0}
-  #mute{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,200,120,.3);background:rgba(30,20,8,.7);
-    color:#ffd27a;font-size:18px;display:flex;align-items:center;justify-content:center;padding:0}
-  #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:30px;text-align:center;
-    font-size:15px;line-height:1.7;color:#ffc7a0;background:#000;z-index:20}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hint">حرّك إيديك فوق الكيبورد، وكل صباع يلمس مفتاح بيشغّل النوتة</div>
-<div id="bar"><div><div id="note">C4</div><div id="notelab">NOTE</div></div><button id="style" aria-label="بدّل الشكل">خام</button><button id="mute" aria-label="الصوت">🔊</button></div>
+<div id="hud"><div><div id="score">0</div><div id="best">BEST 0</div></div></div>
+<div id="scrim"></div>
+<div id="streak"></div>
+<div id="songchip"></div>
+<div id="bar"><button id="pick" aria-label="غيّر الأغنية">🎵</button><button id="style" aria-label="بدّل الشكل">خام</button><button id="mute" aria-label="الصوت">🔊</button></div>
 <div id="start">
-  <h1>Air Piano</h1>
-  <p>كيبورد بيانو قدامك في الهوا: حرّك إيديك وخلّي صوابعك تلمس المفاتيح، وكل مفتاح بيطلع نوتته. الصوت كله بيتعمل على تليفونك، والفيديو مش بيتسجّل ولا بيطلع من الجهاز.</p>
-  <button id="go">ابدأ</button>
+  <h1>Piano Tiles</h1>
+  <p>اختار أغنية، والمفاتيح بتنزل على نوتاتها. دوس على المفتاح لما يوصل للخط اللي تحت، وكل مفتاح بيدّي نوتته.</p>
+  <div id="songs"></div>
 </div>
-<div id="err"></div>
 <script type="module">
-import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
-
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d', { alpha: false });
 const startEl = document.getElementById('start');
-const errEl = document.getElementById('err');
-const hintEl = document.getElementById('hint');
-const noteEl = document.getElementById('note');
+const scoreEl = document.getElementById('score');
+const streakEl = document.getElementById('streak');
+const bestEl = document.getElementById('best');
 const muteBtn = document.getElementById('mute');
 const styleBtn = document.getElementById('style');
-
-const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
-const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-
-const video = document.createElement('video');
-video.playsInline = true; video.muted = true; video.autoplay = true;
-video.setAttribute('playsinline', ''); video.setAttribute('muted', '');
-video.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
-document.body.appendChild(video);
-
+const songChip = document.getElementById('songchip');
+const pickBtn = document.getElementById('pick');
+const songsEl = document.getElementById('songs');
 const qs = new URLSearchParams(location.search);
 
 // ---------- viewport ----------
@@ -83,7 +87,7 @@ function resize() {
 }
 function scheduleResize() { resize(); setTimeout(resize, 80); setTimeout(resize, 320); }
 
-// ---------- fullscreen (same handling as neon-hands) ----------
+// ---------- fullscreen ----------
 let wakeLock = null;
 function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
 function hideBars() {
@@ -97,152 +101,82 @@ async function goFullscreen() {
       const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
       if (req) { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.then) await p; }
     }
-  } catch (e) { console.info('ap: fullscreen refused', e && e.name); }
+  } catch (e) { console.info('pt: fullscreen refused', e && e.name); }
   try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('portrait'); } catch (e) {}
   try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
   hideBars(); scheduleResize();
 }
 
-// ---------- projection: video-normalized -> canvas px ----------
-let proj = { s: 1, ox: 0, oy: 0 };
-function vidW() { return video.videoWidth || 720; }
-function vidH() { return video.videoHeight || 1280; }
-function fitScale() { return Math.min(W / vidW(), H / vidH()); }
-function updateProj() {
-  const s = fitScale();
-  proj = { s, ox: (W - vidW() * s) / 2, oy: (H - vidH() * s) / 2 };
-}
-function px(p) {
-  if (demo) return { x: p.x, y: p.y };
-  return { x: proj.ox + (1 - p.x) * vidW() * proj.s, y: proj.oy + p.y * vidH() * proj.s };
-}
-
-// ---------- smoothing: one euro filter + short prediction (from neon-hands) ----------
-const SMOOTH = { minCutoff: 1.8, beta: 14, dCutoff: 1.2 };
-function oneEuro(minCutoff, beta, dCutoff) {
-  let xPrev = null, dxPrev = 0, tPrev = 0;
-  const alpha = (cutoff, dt) => { const tau = 1 / (2 * Math.PI * cutoff); return 1 / (1 + tau / dt); };
-  return {
-    filter(x, t) {
-      if (xPrev === null) { xPrev = x; dxPrev = 0; tPrev = t; return x; }
-      let dt = t - tPrev; if (!(dt > 0)) dt = 1 / 60; if (dt > 0.25) dt = 0.25;
-      const dx = (x - xPrev) / dt;
-      dxPrev = dxPrev + alpha(dCutoff, dt) * (dx - dxPrev);
-      xPrev = xPrev + alpha(minCutoff + beta * Math.abs(dxPrev), dt) * (x - xPrev);
-      tPrev = t; return xPrev;
-    },
-    get vel() { return dxPrev; }
-  };
-}
-function newSlot(lm, t) {
-  const slot = { lm: lm.map(p => ({ x: p.x, y: p.y })), wrist: { x: lm[0].x, y: lm[0].y }, t,
-    f: lm.map(() => ({ x: oneEuro(SMOOTH.minCutoff, SMOOTH.beta, SMOOTH.dCutoff),
-                       y: oneEuro(SMOOTH.minCutoff, SMOOTH.beta, SMOOTH.dCutoff) })) };
-  lm.forEach((p, i) => { slot.f[i].x.filter(p.x, t); slot.f[i].y.filter(p.y, t); });
-  return slot;
-}
-function updateSlot(slot, lm, t) {
-  slot.lm = lm.map((p, i) => ({ x: slot.f[i].x.filter(p.x, t), y: slot.f[i].y.filter(p.y, t) }));
-  slot.wrist = { x: lm[0].x, y: lm[0].y }; slot.t = t;
-}
-let slots = [null, null];
-function assignSlots(dets, t) {
-  const used = new Set(); const next = [null, null];
-  for (let s = 0; s < 2; s++) {
-    const prev = slots[s]; if (!prev) continue;
-    let best = -1, bd = 1e9;
-    dets.forEach((lm, i) => { if (used.has(i)) return;
-      const d = Math.hypot(lm[0].x - prev.wrist.x, lm[0].y - prev.wrist.y);
-      if (d < bd) { bd = d; best = i; } });
-    if (best >= 0 && bd < 0.30) { next[s] = { i: best, cont: prev }; used.add(best); }
-  }
-  const rest = dets.map((_, i) => i).filter(i => !used.has(i)).sort((a, b) => dets[a][0].x - dets[b][0].x);
-  for (let s = 0; s < 2; s++) if (!next[s] && rest.length) next[s] = { i: rest.shift(), cont: null };
-  slots = [0, 1].map(s => { const m = next[s]; if (!m) return null; const lm = dets[m.i];
-    if (m.cont) { updateSlot(m.cont, lm, t); return m.cont; } return newSlot(lm, t); });
-}
-const PRED_MAX = 0.085, PRED_DAMP = 0.11, PRED_CLAMP = 0.030;
-function predicted(slot, nowSec) {
-  const dt = Math.min(PRED_MAX, Math.max(0, nowSec - slot.t));
-  const k = dt * Math.max(0, 1 - dt / PRED_DAMP);
-  return slot.lm.map((p, i) => {
-    const vx = slot.f[i].x.vel, vy = slot.f[i].y.vel;
-    return { x: p.x + Math.max(-PRED_CLAMP, Math.min(PRED_CLAMP, vx * k)),
-             y: p.y + Math.max(-PRED_CLAMP, Math.min(PRED_CLAMP, vy * k)) };
-  });
-}
-function handList(nowSec) { const out = []; for (const s of slots) if (s) out.push(predicted(s, nowSec)); return out; }
-
-// ---------- the keyboard: two octaves, C4 to C6 ----------
-const MIDI_LO = 60, MIDI_HI = 84;
-const BLACKS = new Set([1, 3, 6, 8, 10]);
+// ---------- the keyboard: a melody in C major pentatonic ----------
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
 const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
-const isBlack = m => BLACKS.has(m % 12);
+const SCALE = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81];      // C4 D4 E4 G4 A4 C5 D5 E5 G5 A5
+const TUNE = [0, 2, 4, 2, 5, 4, 2, 0, 1, 3, 5, 3, 4, 2, 0, 1, 2, 4, 6, 4, 2, 0, 1, 2];
 
-let layoutDirty = true, K = null;
-function keyboardLayout() {
-  if (K && !layoutDirty) return K;
-  const margin = 6;
-  const top = Math.round(H * 0.50);
-  const kh = Math.max(90, Math.min(H * 0.22, 190));
-  let nW = 0;
-  for (let m = MIDI_LO; m <= MIDI_HI; m++) if (!isBlack(m)) nW++;
-  const ww = (W - margin * 2) / nW;
-  const whites = [], blacks = [];
-  let wi = 0;
-  for (let m = MIDI_LO; m <= MIDI_HI; m++) {
-    if (isBlack(m)) {
-      const bw = ww * 0.62;
-      blacks.push({ m, x: margin + wi * ww - bw / 2, w: bw, h: kh * 0.62 });
-    } else {
-      whites.push({ m, x: margin + wi * ww, w: ww, h: kh });
-      wi++;
-    }
-  }
-  K = { top, kh, ww, margin, whites, blacks };
-  layoutDirty = false;
-  return K;
+// The songs, as [midi, beats] pairs. All public domain: Beethoven, Mozart, and two
+// traditional tunes. Beat is how many seconds one beat lasts on that song.
+const SONGS = [
+  { id: 'fur-elise', name: 'Für Elise', sub: 'بيتهوفن', beat: 0.80, notes: [
+    76,.5, 75,.5, 76,.5, 75,.5, 76,.5, 71,.5, 74,.5, 72,.5, 69,1.5,
+    60,.5, 64,.5, 69,.5, 71,1.5, 64,.5, 68,.5, 71,.5, 72,1.5,
+    64,.5, 76,.5, 75,.5, 76,.5, 75,.5, 76,.5, 71,.5, 74,.5, 72,.5, 69,1.5 ] },
+  { id: 'turkish', name: 'Turkish March', sub: 'موتسارت', beat: 0.80, notes: [
+    69,.5, 68,.5, 69,.5, 72,1, 71,.5, 69,.5, 68,.5, 69,1,
+    72,.5, 71,.5, 69,.5, 68,1, 69,1.5, 76,.5, 74,.5, 72,.5, 71,.5, 69,1.5 ] },
+  { id: 'ode', name: 'Ode to Joy', sub: 'بيتهوفن', beat: 0.75, notes: [
+    64,1, 64,1, 65,1, 67,1, 67,1, 65,1, 64,1, 62,1,
+    60,1, 60,1, 62,1, 64,1, 64,1.5, 62,.5, 62,2 ] },
+  { id: 'twinkle', name: 'Twinkle', sub: 'تقليدية', beat: 0.70, notes: [
+    60,1, 60,1, 67,1, 67,1, 69,1, 69,1, 67,2,
+    65,1, 65,1, 64,1, 64,1, 62,1, 62,1, 60,2 ] },
+  { id: 'jingle', name: 'Jingle Bells', sub: 'تقليدية', beat: 0.66, notes: [
+    64,1, 64,1, 64,2, 64,1, 64,1, 64,2, 64,1, 67,1, 60,1, 62,1, 64,2 ] },
+  { id: 'free', name: 'حر', sub: 'من غير أغنية', beat: 0.62, free: true, notes: [] }
+];
+const songById = id => SONGS.find(s => s.id === id) || SONGS[0];
+function songNotes(song) {
+  const out = [];
+  for (let i = 0; i + 1 < song.notes.length; i += 2) out.push({ m: song.notes[i], b: song.notes[i + 1] });
+  return out;
 }
-function keyAt(x, y, k) {
-  if (y < k.top || y > k.top + k.kh) return null;
-  if (y <= k.top + k.kh * 0.62) {
-    for (const b of k.blacks) if (x >= b.x && x <= b.x + b.w) return b;
-  }
-  for (const w of k.whites) if (x >= w.x && x <= w.x + w.w) return w;
-  return null;
+// higher notes sit on the right, so the tiles trace the shape of the tune
+function laneMap(song) {
+  const pitches = [...new Set(songNotes(song).map(n => n.m))].sort((a, b) => a - b);
+  const map = new Map();
+  pitches.forEach((p, i) => map.set(p, pitches.length === 1 ? 1 : Math.round(i / (pitches.length - 1) * (LANES - 1))));
+  return map;
 }
 
 // ---------- audio: a struck string per note, all synthesised ----------
-const AU = { ac: null, master: null, comp: null, analyser: null, cache: new Map(),
-             voices: new Map(), muted: false, notes: 0, lastMidi: 60 };
+const AU = { ac: null, master: null, comp: null, analyser: null, cache: new Map(), voices: [],
+             muted: false, notes: 0, lastMidi: 60 };
 
 // Additive piano tone: a stack of slightly stretched partials, each decaying faster
 // than the one below it, over a short hammer noise. Rendered once per note and kept.
 function pianoBuffer(midi, sr) {
   const f0 = midiHz(midi);
-  const dur = Math.max(1.1, Math.min(3.2, 3.6 - (midi - 48) * 0.06));
+  const dur = Math.max(1.0, Math.min(2.8, 3.2 - (midi - 48) * 0.055));
   const n = Math.ceil(sr * dur);
   const out = new Float32Array(n);
   const parts = midi < 66 ? 10 : midi < 76 ? 8 : 6;
   for (let k = 1; k <= parts; k++) {
-    const fk = f0 * k * Math.sqrt(1 + 0.0004 * k * k);       // inharmonicity
+    const fk = f0 * k * Math.sqrt(1 + 0.0004 * k * k);
     if (fk > sr * 0.45) break;
     const amp = Math.pow(k, -1.65) * (k === 1 ? 1 : 0.92);
-    const dec = 0.9 + 0.55 * (k - 1) + f0 / 900;             // higher partials die first
+    const dec = 0.9 + 0.55 * (k - 1) + f0 / 900;
     const w = 2 * Math.PI * fk / sr;
     for (let i = 0; i < n; i++) out[i] += amp * Math.sin(w * i) * Math.exp(-dec * i / sr);
   }
-  const atk = Math.max(8, Math.round(sr * 0.004));           // 4ms attack
+  const atk = Math.max(8, Math.round(sr * 0.004));
   for (let i = 0; i < atk; i++) out[i] *= i / atk;
-  let lp = 0;                                                // hammer
+  let lp = 0;
   const hn = Math.round(sr * 0.02);
   for (let i = 0; i < hn; i++) {
     lp = lp * 0.7 + (Math.random() * 2 - 1) * 0.3;
     out[i] += lp * 0.22 * Math.exp(-i / (sr * 0.005));
   }
-  const fade = Math.round(sr * 0.08);                        // tail
+  const fade = Math.round(sr * 0.08);
   for (let i = 0; i < fade && i < n; i++) out[n - 1 - i] *= i / fade;
   let peak = 1e-6;
   for (let i = 0; i < n; i++) { const a = Math.abs(out[i]); if (a > peak) peak = a; }
@@ -260,7 +194,6 @@ function noteBuffer(midi) {
   AU.cache.set(midi, buf);
   return buf;
 }
-
 function initAudio() {
   if (AU.ac) { if (AU.ac.state === 'suspended') AU.ac.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -270,397 +203,375 @@ function initAudio() {
   comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4.5;
   comp.attack.value = 0.003; comp.release.value = 0.18;
   const analyser = ac.createAnalyser(); analyser.fftSize = 2048;
-  const len = Math.round(ac.sampleRate * 1.5);               // small room, synthesised
+  const len = Math.round(ac.sampleRate * 1.4);
   const ir = ac.createBuffer(2, len, ac.sampleRate);
   for (let c = 0; c < 2; c++) {
     const d = ir.getChannelData(c);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6) * 0.5;
   }
   const conv = ac.createConvolver(); conv.buffer = ir;
-  const wet = ac.createGain(); wet.gain.value = 0.15;
+  const wet = ac.createGain(); wet.gain.value = 0.16;
   const dry = ac.createGain(); dry.gain.value = 1.0;
   master.connect(dry); dry.connect(comp);
   master.connect(conv); conv.connect(wet); wet.connect(comp);
   comp.connect(analyser); analyser.connect(ac.destination);
   AU.ac = ac; AU.master = master; AU.comp = comp; AU.analyser = analyser;
 }
-
-function noteOn(midi, vel) {
-  if (!AU.ac || !midi) return;
+// one struck note, left to ring; the oldest voices are dropped so a fast run cannot pile up
+function strike(midi, vel) {
+  if (!AU.ac) return;
   const ac = AU.ac;
-  const old = AU.voices.get(midi);
-  if (old) { try { old.src.stop(); } catch (e) {} AU.voices.delete(midi); }
   const src = ac.createBufferSource();
   src.buffer = noteBuffer(midi);
   const g = ac.createGain();
   const v = Math.max(0.05, Math.min(1, vel == null ? 0.8 : vel));
-  g.gain.value = 0.15 + 0.17 * v;
+  g.gain.value = 0.16 + 0.18 * v;
   const lp = ac.createBiquadFilter();
   lp.type = 'lowpass'; lp.frequency.value = 4200 + 3000 * v; lp.Q.value = 0.3;
   src.connect(g); g.connect(lp); lp.connect(AU.master);
   src.start(ac.currentTime + 0.001);
-  AU.voices.set(midi, { src, g });
-  AU.notes++; AU.lastMidi = midi;
-  noteEl.textContent = noteName(midi);
-}
-function noteOff(midi) {
-  const v = AU.voices.get(midi);
-  if (!v || !AU.ac) return;
-  const t = AU.ac.currentTime;
-  try {
-    v.g.gain.setTargetAtTime(0.0001, t, 0.07);
-    v.src.stop(t + 0.35);
-  } catch (e) {}
-  AU.voices.delete(midi);
-}
-
-// ---------- fingers on the keys ----------
-const TIPS = [4, 8, 12, 16, 20];
-const EDGES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
-  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-const held = new Map();            // "hand-finger" -> {midi}
-const pressedNow = new Set();
-
-function palm(pts) {
-  let x = 0, y = 0; for (const i of [0, 5, 9, 13, 17]) { x += pts[i].x; y += pts[i].y; }
-  return { x: x / 5, y: y / 5 };
-}
-
-// A fingertip sounds its key while it is inside the key bed; sliding plays a
-// glissando, several fingers at once play a chord, lifting the finger damps it.
-function handleFingers(handsPx, k, now) {
-  pressedNow.clear();
-  const seen = new Set();
-  handsPx.forEach((pts, hi) => {
-    for (const tip of TIPS) {
-      const p = pts[tip];
-      const id = hi + '-' + tip;
-      seen.add(id);
-      const key = keyAt(p.x, p.y, k);
-      const prev = held.get(id);
-      if (key) {
-        pressedNow.add(key.m);
-        if (!prev) { held.set(id, { midi: key.m }); noteOn(key.m, 0.8); }
-        else if (prev.midi !== key.m) { noteOff(prev.midi); prev.midi = key.m; noteOn(key.m, 0.8); }
-      } else if (prev) { noteOff(prev.midi); held.delete(id); }
-    }
-  });
-  for (const [id, v] of [...held]) {
-    if (!seen.has(id)) { noteOff(v.midi); held.delete(id); }   // hand left the frame
+  AU.voices.push({ src, g, at: ac.currentTime });
+  while (AU.voices.length > 18) {
+    const old = AU.voices.shift();
+    try { old.g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); old.src.stop(ac.currentTime + 0.3); } catch (e) {}
   }
+  AU.notes++; AU.lastMidi = midi;
+}
+// a soft thud for a missed tile, so a miss is felt but never harsh
+function thud() {
+  if (!AU.ac) return;
+  const ac = AU.ac, t = ac.currentTime;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.18);
+  g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.20);
+  o.connect(g); g.connect(AU.master); o.start(t); o.stop(t + 0.22);
+}
+
+// ---------- the game ----------
+const LANES = 4;
+const HIT_FRAC = 0.80;
+let layoutDirty = true, L = null;
+function layout() {
+  if (L && !layoutDirty) return L;
+  const laneW = W / LANES;
+  const tileH = Math.max(58, Math.min(H * 0.115, 108));
+  const hitY = Math.round(H * HIT_FRAC);
+  L = { laneW, tileH, hitY, gap: Math.max(4, laneW * 0.06) };
+  layoutDirty = false;
+  return L;
+}
+
+const G = {
+  running: false, readyAt: 0, tiles: [], score: 0, streak: 0, best: 0,
+  spawnIn: 0, interval: 0.62, tuneIdx: 0, lastLane: -1, hitsSinceSpeedUp: 0,
+  ripples: [], laneFlash: [0, 0, 0, 0], flashAt: 0, misses: 0
+};
+try { G.best = parseInt(localStorage.getItem('pt-best') || '0', 10) || 0; } catch (e) {}
+bestEl.textContent = 'BEST ' + G.best;
+
+function travelTime() { return 2.35; }
+function fallSpeed() { const l = layout(); return l.hitY / travelTime(); }
+
+function nextLane() {
+  let lane = Math.floor(Math.random() * LANES);
+  if (lane === G.lastLane) lane = (lane + 1 + Math.floor(Math.random() * (LANES - 1))) % LANES;
+  G.lastLane = lane;
+  return lane;
+}
+function spawnTile() {
+  const l = layout();
+  const song = G.song;
+  let midi, lane, gap;
+  if (song.free) {
+    midi = SCALE[TUNE[G.tuneIdx % TUNE.length] % SCALE.length];
+    G.tuneIdx++;
+    lane = nextLane();
+    gap = G.interval;
+  } else {
+    const notes = G.notes;
+    const n = notes[G.noteIdx % notes.length];
+    G.noteIdx++;
+    midi = n.m;
+    lane = G.lanes.get(n.m);
+    if (lane == null) lane = nextLane();
+    // the tune's own shape puts neighbouring notes in one column (E5 / D#5 repeat
+    // for bars); nudge every repeat one lane over so the tiles keep moving
+    if (lane === G.lastLane) lane = lane >= LANES - 1 ? lane - 1 : lane + 1;
+    G.lastLane = lane;
+    gap = Math.max(0.22, n.b * song.beat);
+  }
+  G.tiles.push({ lane, y: -l.tileH - 4, midi, hitAt: -1, dead: false });
+  return gap;
+}
+
+function startGame(songId) {
+  G.song = songById(songId || G.song && G.song.id || 'fur-elise');
+  G.notes = songNotes(G.song);
+  G.lanes = laneMap(G.song);
+  G.running = true; G.tiles.length = 0; G.score = 0; G.streak = 0; G.misses = 0;
+  G.readyAt = 0;
+  G.spawnIn = 0.55; G.interval = G.song.free ? 0.62 : G.song.beat; G.tuneIdx = 0; G.noteIdx = 0;
+  G.lastLane = -1; G.hitsSinceSpeedUp = 0;
+  G.ripples.length = 0;
+  scoreEl.textContent = '0';
+  streakEl.className = '';
+  streakEl.textContent = '';
+  songChip.textContent = G.song.name.toUpperCase();
+  songChip.style.display = 'block';
+  pickBtn.style.display = 'flex';
+}
+
+function hitTile(t, x, y) {
+  const l = layout();
+  t.hitAt = performance.now() / 1000;
+  strike(t.midi, 0.85);
+  G.score++; G.streak++; G.hitsSinceSpeedUp++;
+  if (G.streak > G.best) { G.best = G.streak; bestEl.textContent = 'BEST ' + G.best; try { localStorage.setItem('pt-best', String(G.best)); } catch (e) {} }
+  scoreEl.textContent = String(G.score);
+  if (G.streak >= 3) { streakEl.textContent = '×' + G.streak + ' streak'; streakEl.className = 'on'; }
+  G.ripples.push({ x: x == null ? t.lane * l.laneW + l.laneW / 2 : x, y: y == null ? l.hitY : y, at: performance.now() / 1000 });
+  if (G.song.free && G.hitsSinceSpeedUp >= 8 && G.interval > 0.30) {
+    G.hitsSinceSpeedUp = 0;
+    G.interval = Math.max(0.30, G.interval * 0.94);
+  }
+}
+
+function missTile(t) {
+  t.dead = true;
+  G.streak = 0; G.misses++;
+  streakEl.className = ''; streakEl.textContent = '';
+  G.laneFlash[t.lane] = performance.now() / 1000;
+  thud();
+}
+
+// a tap counts if it lands on a tile, or in the lane near the hit line
+function tap(x, y) {
+  if (!G.running) return { ok: false, why: 'not running' };
+  const l = layout();
+  const lane = Math.max(0, Math.min(LANES - 1, Math.floor(x / l.laneW)));
+  let best = null, bd = 1e9;
+  for (const t of G.tiles) {
+    if (t.dead || t.hitAt > 0) continue;
+    const inside = x >= t.lane * l.laneW && x < (t.lane + 1) * l.laneW &&
+                   y >= t.y && y <= t.y + l.tileH;
+    const cy = t.y + l.tileH / 2;
+    const near = t.lane === lane && Math.abs(cy - l.hitY) < l.tileH * 1.35;
+    if (!inside && !near) continue;
+    const d = Math.abs(cy - l.hitY);
+    if (d < bd) { bd = d; best = t; }
+  }
+  if (best) { hitTile(best, x, y); return { ok: true, midi: best.midi, note: noteName(best.midi) }; }
+  G.laneFlash[lane] = performance.now() / 1000;
+  thud();
+  return { ok: false, why: 'no tile' };
 }
 
 // ---------- drawing ----------
-const GOLD = [255, 206, 120], AMBER = [255, 150, 60], CORE = [255, 248, 224], WOOD = [58, 30, 14];
+const GOLD = [255, 206, 120], AMBER = [255, 150, 60], CORE = [255, 248, 224];
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-const RAW = { bone: '#2ee04a', joint: '#ff2b2b', dot: '#ffffff' };
-let styleMode = 'neon';            // 'neon' = the gold look, 'raw' = his video's overlay
+let styleMode = 'raw';
 
-function drawHands(handsPx) {
-  ctx.lineCap = 'round';
-  for (const pts of handsPx) {
-    for (const [a, b] of EDGES) {
-      ctx.strokeStyle = rgba(GOLD, 0.20); ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); ctx.stroke();
-    }
-    for (const i of TIPS) {
-      ctx.fillStyle = rgba(AMBER, 0.26);
-      ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, 6, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-}
-
-function drawHandsRaw(handsPx) {
-  ctx.lineCap = 'round';
-  for (const pts of handsPx) {
-    ctx.strokeStyle = RAW.bone; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (const [a, b] of EDGES) { ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); }
-    ctx.stroke();
-    for (let i = 0; i < 21; i++) {
-      ctx.beginPath(); ctx.fillStyle = RAW.joint; ctx.arc(pts[i].x, pts[i].y, 3.4, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.fillStyle = RAW.dot; ctx.arc(pts[i].x, pts[i].y, 1.3, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-}
-
-// wrist to middle knuckle is about 9cm on an adult hand: that is the ruler
-function pxPerCm(pts) {
-  return Math.max(1, Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y) / 9);
-}
-function drawMeasure(A, B) {
-  const a = A[9], b = B[9];
-  const dx = b.x - a.x, dy = b.y - a.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-  ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  const step = 12;
-  for (let d = step, i = 0; d < len - 3; d += step, i++) {
-    const px2 = a.x + ux * d, py2 = a.y + uy * d, h = i % 5 === 4 ? 9 : 4.5;
-    ctx.beginPath(); ctx.moveTo(px2 - nx * h, py2 - ny * h); ctx.lineTo(px2 + nx * h, py2 + ny * h); ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.moveTo(a.x - nx * 7, a.y - ny * 7); ctx.lineTo(a.x + nx * 7, a.y + ny * 7);
-  ctx.moveTo(b.x - nx * 7, b.y - ny * 7); ctx.lineTo(b.x + nx * 7, b.y + ny * 7);
-  ctx.stroke();
-  const cm = Math.round(len / ((pxPerCm(A) + pxPerCm(B)) / 2));
-  const mx = (a.x + b.x) / 2 + nx * 22, my = (a.y + b.y) / 2 + ny * 22;
-  ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const txt = cm + ' cm', w = ctx.measureText(txt).width;
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.fillRect(mx - w / 2 - 4, my - 20, w + 8, 14);
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.direction = 'ltr';                       // the page is RTL: keep "23 cm" the right way round
-  ctx.fillText(txt, mx, my - 13);
-  ctx.direction = 'inherit'; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
-}
-
-// The keyboard, drawn as a wireframe: white keys outlined, black keys solid, and a
-// key filled in while a finger is on it.
-function drawPiano(k, pressed, raw) {
-  const line = raw ? 'rgba(255,255,255,0.85)' : rgba(GOLD, 0.62);
-  const whiteFill = raw ? 'rgba(0,0,0,0.28)' : 'rgba(26,14,7,0.55)';
-  const blackFill = raw ? 'rgba(0,0,0,0.9)' : 'rgba(14,8,4,0.92)';
-  const hot = raw ? 'rgba(255,43,43,0.62)' : rgba(AMBER, 0.72);
-  const hotLine = raw ? '#ff2b2b' : rgb3(CORE, 0.95);
-  ctx.lineCap = 'butt';
-
-  for (const w of k.whites) {
-    ctx.fillStyle = pressed.has(w.m) ? hot : whiteFill;
-    ctx.fillRect(w.x, k.top, w.w, k.h);
-    ctx.strokeStyle = pressed.has(w.m) ? hotLine : line;
-    ctx.lineWidth = pressed.has(w.m) ? 2 : 1.3;
-    ctx.strokeRect(w.x + 0.5, k.top + 0.5, w.w - 1, w.h - 1);
-  }
-  for (const b of k.blacks) {
-    ctx.fillStyle = pressed.has(b.m) ? hot : blackFill;
-    ctx.fillRect(b.x, k.top, b.w, b.h);
-    ctx.strokeStyle = pressed.has(b.m) ? hotLine : line;
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(b.x + 0.5, k.top + 0.5, b.w - 1, b.h - 1);
-  }
-  // note names on the C keys, so he can find middle C
-  ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.direction = 'ltr';
-  for (const w of k.whites) {
-    if (w.m % 12 !== 0) continue;
-    ctx.fillStyle = raw ? 'rgba(255,255,255,0.85)' : rgba(GOLD, 0.85);
-    ctx.fillText(noteName(w.m), w.x + w.w / 2, k.top + k.kh - 9);
-  }
-  ctx.direction = 'inherit'; ctx.textAlign = 'start';
-  // the bed under the keys
-  ctx.strokeStyle = raw ? 'rgba(255,255,255,0.5)' : rgba(GOLD, 0.35);
+function drawBoard(now) {
+  const l = layout();
+  const raw = styleMode === 'raw';
+  // lanes
   ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(k.margin, k.top + k.kh + 3); ctx.lineTo(W - k.margin, k.top + k.kh + 3); ctx.stroke();
+  for (let i = 1; i < LANES; i++) {
+    ctx.strokeStyle = raw ? 'rgba(46,224,74,0.16)' : rgba(GOLD, 0.14);
+    ctx.beginPath(); ctx.moveTo(i * l.laneW, 0); ctx.lineTo(i * l.laneW, H); ctx.stroke();
+  }
+  // the line he taps on
+  ctx.strokeStyle = raw ? 'rgba(255,255,255,0.85)' : rgba(GOLD, 0.85);
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, l.hitY); ctx.lineTo(W, l.hitY); ctx.stroke();
+  if (!raw) {
+    ctx.strokeStyle = rgba(AMBER, 0.18); ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(0, l.hitY); ctx.lineTo(W, l.hitY); ctx.stroke();
+  }
+  // lane flashes for a tap that found nothing
+  for (let i = 0; i < LANES; i++) {
+    const age = now - G.laneFlash[i];
+    if (age < 0 || age > 0.22) continue;
+    const a = 0.22 * (1 - age / 0.22);
+    ctx.fillStyle = raw ? `rgba(255,43,43,${a})` : `rgba(255,120,40,${a})`;
+    ctx.fillRect(i * l.laneW, 0, l.laneW, H);
+  }
+  // the keys
+  for (const t of G.tiles) {
+    const x = t.lane * l.laneW + l.gap / 2, w = l.laneW - l.gap;
+    const hit = t.hitAt > 0;
+    const age = hit ? now - t.hitAt : 0;
+    if (hit && age > 0.35) continue;
+    const shrink = hit ? Math.min(1, age / 0.35) : 0;
+    const y = t.y + (hit ? l.tileH * 0.12 * shrink : 0);
+    const h = l.tileH * (1 - 0.16 * shrink);
+    const alpha = hit ? 1 - shrink : 1;
+    ctx.globalAlpha = alpha;
+    if (raw) {
+      ctx.fillStyle = hit ? `rgba(255,43,43,0.55)` : 'rgba(0,0,0,0.55)';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = hit ? 'rgba(255,120,120,0.9)' : 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      ctx.fillStyle = '#ff2b2b';                       // the red joints, one per corner
+      for (const [cx, cy] of [[x + 7, y + 7], [x + w - 7, y + 7], [x + 7, y + h - 7], [x + w - 7, y + h - 7]]) {
+        ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 1.1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff2b2b';
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    } else {
+      const g = ctx.createLinearGradient(x, y, x, y + h);
+      g.addColorStop(0, hit ? 'rgba(255,190,90,0.75)' : 'rgba(255,150,60,0.30)');
+      g.addColorStop(1, hit ? 'rgba(255,240,200,0.85)' : 'rgba(255,206,120,0.16)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = hit ? rgba(CORE, 0.95) : rgba(GOLD, 0.8);
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      ctx.fillStyle = rgba(CORE, 0.95);
+    }
+    ctx.font = '700 15px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr';
+    ctx.fillText(noteName(t.midi), x + w / 2, y + h / 2);
+    ctx.direction = 'inherit'; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+    ctx.globalAlpha = 1;
+  }
+  // rings where he tapped
+  for (let i = G.ripples.length - 1; i >= 0; i--) {
+    const r = G.ripples[i], age = now - r.at;
+    if (age > 0.45) { G.ripples.splice(i, 1); continue; }
+    const k = age / 0.45;
+    ctx.strokeStyle = raw ? `rgba(255,255,255,${0.7 * (1 - k)})` : `rgba(255,220,150,${0.75 * (1 - k)})`;
+    ctx.lineWidth = 2.5 * (1 - k);
+    ctx.beginPath(); ctx.arc(r.x, r.y, 12 + 48 * k, 0, Math.PI * 2); ctx.stroke();
+  }
 }
-const rgb3 = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
-// ---------- style switch ----------
 function setStyle(m, remember) {
   styleMode = m === 'raw' ? 'raw' : 'neon';
-  if (remember !== false) { try { localStorage.setItem('ag-style', styleMode); } catch (e) {} }
+  if (remember !== false) { try { localStorage.setItem('pt-style', styleMode); } catch (e) {} }
   styleBtn.textContent = styleMode === 'raw' ? 'خام' : 'نيون';
   styleBtn.style.color = styleMode === 'raw' ? '#7dff9a' : '#ffd27a';
   styleBtn.style.borderColor = styleMode === 'raw' ? 'rgba(120,255,150,.35)' : 'rgba(255,200,120,.3)';
   styleBtn.setAttribute('aria-label', styleMode === 'raw' ? 'بدّل للشكل الدهبي' : 'بدّل للشكل الخام');
 }
-try { const sv = localStorage.getItem('ag-style'); if (sv === 'raw' || sv === 'neon') styleMode = sv; } catch (e) {}
+try { const sv = localStorage.getItem('pt-style'); if (sv === 'raw' || sv === 'neon') styleMode = sv; } catch (e) {}
 { const qsStyle = (qs.get('style') || '').toLowerCase(); if (qsStyle === 'raw' || qsStyle === 'neon') styleMode = qsStyle; }
 styleBtn.addEventListener('click', () => setStyle(styleMode === 'raw' ? 'neon' : 'raw'));
 setStyle(styleMode, false);
 
-// ---------- synthetic hands for demo ----------
-const HAND_TPL = [
-  [0.00, 0.00],
-  [-0.18, -0.10], [-0.32, -0.22], [-0.44, -0.33], [-0.55, -0.43],
-  [-0.12, -0.42], [-0.15, -0.60], [-0.17, -0.74], [-0.19, -0.86],
-  [ 0.00, -0.46], [-0.01, -0.66], [-0.02, -0.82], [-0.02, -0.95],
-  [ 0.12, -0.43], [ 0.15, -0.61], [ 0.17, -0.76], [ 0.19, -0.88],
-  [ 0.23, -0.36], [ 0.27, -0.50], [ 0.30, -0.62], [ 0.32, -0.72]
-];
-function synthHand(cx, cy, scale, angle, mirror) {
-  const ca = Math.cos(angle), sa = Math.sin(angle), m = mirror ? -1 : 1;
-  return HAND_TPL.map(([x, y]) => {
-    const lx = x * m * scale, ly = y * scale;
-    return { x: cx + lx * ca - ly * sa, y: cy + lx * sa + ly * ca };
-  });
-}
-// hands come down from above the keys, fingers pointing at them
-function demoHands(t) {
-  const k = keyboardLayout();
-  const S = Math.min(W, H) * 0.32;
-  const lift = S * 0.80;                                  // fingertips sit this far below the palm
-  const y1 = k.top + k.kh * 0.30 - lift + Math.sin(t * 1.7) * S * 0.20;
-  const y2 = k.top + k.kh * 0.30 - lift + Math.cos(t * 1.35) * S * 0.20;
-  return [
-    synthHand(W * 0.32 + Math.sin(t * 0.7) * W * 0.10, y1, S, Math.PI, false),
-    synthHand(W * 0.68 + Math.cos(t * 0.62) * W * 0.10, y2, S, Math.PI, true)
-  ];
-}
-
-// ---------- detection ----------
-let landmarker = null, fileset = null, delegateUsed = 'GPU', demo = false, running = false, detectErrMsg = '';
-let handsAt = 0, lastVideoTime = -1, useRVFC = false, detectCount = 0, lastDetectMs = 0, detectErrRun = 0, rebuiltCPU = false;
-const OPTS = { numHands: 2, minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3 };
-
-function detect(now) {
-  if (!landmarker) return;
-  const t = performance.now();
-  try {
-    const res = landmarker.detectForVideo(video, now);
-    const got = (res && res.landmarks) ? res.landmarks : [];
-    if (got.length) { assignSlots(got, t / 1000); handsAt = now; }
-    else if (now - handsAt > 350) { slots = [null, null]; }
-    detectCount++; detectErrRun = 0;
-  } catch (e) {
-    detectErrMsg = String((e && e.message) || e);
-    detectErrRun++;
-    if (detectErrRun === 15 && !rebuiltCPU && delegateUsed !== 'CPU') rebuildOnCPU();
-  }
-  lastDetectMs = performance.now() - t;
-}
-async function rebuildOnCPU() {
-  rebuiltCPU = true;
-  try {
-    landmarker = await HandLandmarker.createFromOptions(fileset,
-      { baseOptions: { modelAssetPath: MODEL, delegate: 'CPU' }, runningMode: 'VIDEO', ...OPTS });
-    delegateUsed = 'CPU'; slots = [null, null]; detectErrRun = 0;
-  } catch (e) { console.warn('ap: CPU rebuild failed', e); }
-}
-
-// ---------- video ----------
-function drawVideo() {
-  const s = fitScale();
-  const w = vidW() * s, h = vidH() * s, ox = (W - w) / 2, oy = (H - h) / 2;
-  const cs = Math.max(W / vidW(), H / vidH()) * 1.15;
-  ctx.save(); ctx.globalAlpha = 0.5;
-  try { ctx.filter = 'blur(18px) brightness(.9)'; } catch (e) {}
-  ctx.translate(W, 0); ctx.scale(-1, 1);
-  ctx.drawImage(video, (W - vidW() * cs) / 2, (H - vidH() * cs) / 2, vidW() * cs, vidH() * cs);
-  ctx.restore(); try { ctx.filter = 'none'; } catch (e) {}
-  ctx.save(); ctx.globalAlpha = 0.5; ctx.translate(W, 0); ctx.scale(-1, 1);
-  ctx.drawImage(video, ox, oy, w, h); ctx.restore();
-  const vg = ctx.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.25, W / 2, H * 0.5, Math.max(W, H) * 0.8);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
-  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-}
-
-// ---------- main loop ----------
-let lastFrameAt = 0;
+// ---------- loop ----------
+let lastFrame = 0;
 function frame() {
   requestAnimationFrame(frame);
-  if (!running) return;
   const nowMs = performance.now(), now = nowMs / 1000;
-  lastFrameAt = nowMs;
+  const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrame) / 1000 || 0.016));
+  lastFrame = nowMs;
+  const l = layout();
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#050505'; ctx.fillRect(0, 0, W, H);
 
-  let handsPx = [];
-  if (demo) {
-    handsPx = demoHands(now);
-  } else {
-    if (video.readyState < 2) return;
-    if (!useRVFC && video.currentTime !== lastVideoTime) { lastVideoTime = video.currentTime; detect(nowMs); }
-    updateProj();
-    drawVideo();
-    handsPx = handList(now).map(h => h.map(px));
-    handsPx.sort((a, b) => palm(a).x - palm(b).x);
-  }
-
-  const k = keyboardLayout();
-  handleFingers(handsPx, k, now);
-
-  if (styleMode === 'raw') {
-    drawPiano(k, pressedNow, true);
-    if (handsPx.length) drawHandsRaw(handsPx);
-    if (handsPx.length >= 2) drawMeasure(handsPx[0], handsPx[1]);
-  } else {
-    drawPiano(k, pressedNow, false);
-    if (handsPx.length) drawHands(handsPx);
-  }
-  hintEl.style.opacity = handsPx.length ? '0' : '1';
-}
-
-// ---------- boot ----------
-async function startCamera() {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30, max: 60 } }
-  });
-  video.srcObject = stream;
-  await video.play();
-  if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
-    useRVFC = true;
-    let fired = 0;
-    const onFrame = () => { fired++; if (running && !demo) detect(performance.now()); video.requestVideoFrameCallback(onFrame); };
-    video.requestVideoFrameCallback(onFrame);
-    setTimeout(() => { if (!fired) useRVFC = false; }, 900);
-  }
-  updateProj();
-}
-function showErr(msg) { errEl.style.display = 'flex'; errEl.textContent = msg; }
-async function prepareModel() {
-  fileset = await FilesetResolver.forVisionTasks(WASM);
-  const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', ...OPTS });
-  try { landmarker = await HandLandmarker.createFromOptions(fileset, opts('GPU')); delegateUsed = 'GPU'; }
-  catch (e) { landmarker = await HandLandmarker.createFromOptions(fileset, opts('CPU')); delegateUsed = 'CPU'; }
-}
-async function boot() {
-  const btn = document.getElementById('go');
-  btn.disabled = true; btn.textContent = 'بجهز...';
-  if (qs.has('demo')) { demo = true; initAudio(); }
-  else {
-    const camP = startCamera();
-    const modelP = prepareModel().catch(e => { console.warn('ap: model', e); showErr('موديل تتبع اليد مش اتحمّل. جرّب تحديث الصفحة.'); });
-    try { await camP; }
-    catch (camErr) {
-      console.warn(camErr);
-      showErr('الكاميرا مش متاحة. اسمح للمتصفح بالكاميرا، وافتح الصفحة على https.');
-      setTimeout(() => { errEl.style.display = 'none'; }, 6000);
+  if (G.running) {
+    if (!G.readyAt) G.readyAt = now;
+    const ready = now - G.readyAt > 1.1;
+    if (ready) {
+      G.spawnIn -= dt;
+      if (G.spawnIn <= 0) { const gap = spawnTile(); G.spawnIn += gap; }
+      const sp = fallSpeed();
+      for (const t of G.tiles) {
+        if (t.hitAt > 0 || t.dead) continue;
+        t.y += sp * dt;
+        if (t.y > l.hitY + l.tileH * 1.5) missTile(t);
+      }
+      G.tiles = G.tiles.filter(t => !t.dead && !(t.hitAt > 0 && now - t.hitAt > 0.4));
     }
-    await modelP;
   }
-  startEl.style.display = 'none';
-  running = true; scheduleResize();
+
+  drawBoard(now);
+
+  if (G.running && now - G.readyAt <= 1.1) {                 // a short count-in
+    const k = Math.max(0, 1 - (now - G.readyAt) / 1.1);
+    ctx.globalAlpha = k;
+    ctx.fillStyle = styleMode === 'raw' ? '#ffffff' : rgba(GOLD, 0.95);
+    ctx.font = '800 30px -apple-system, system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('استعد', W / 2, H * 0.42);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  }
 }
+
+// ---------- input ----------
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  tap(e.clientX, e.clientY);
+}, { passive: false });
 muteBtn.addEventListener('click', () => {
   AU.muted = !AU.muted;
   if (AU.master) AU.master.gain.value = AU.muted ? 0 : 0.85;
   muteBtn.textContent = AU.muted ? '🔇' : '🔊';
 });
-document.getElementById('go').addEventListener('click', () => {
-  goFullscreen();                 // must run inside the tap, before any await
-  initAudio();                    // audio needs the same gesture
-  boot().catch(err => { console.error(err); showErr('حصلت مشكلة في التشغيل: ' + err.message); });
+for (const song of SONGS) {
+  const b = document.createElement('button');
+  b.className = 'song';
+  b.innerHTML = song.name + '<small>' + song.sub + '</small>';
+  b.addEventListener('click', () => {
+    goFullscreen();                     // must run inside the tap, before any await
+    initAudio();
+    startGame(song.id);
+    startEl.style.display = 'none';
+    scheduleResize();
+  });
+  songsEl.appendChild(b);
+}
+pickBtn.addEventListener('click', () => {
+  G.running = false;
+  G.tiles.length = 0;
+  startEl.style.display = 'flex';
+  songChip.style.display = 'none';
+  pickBtn.style.display = 'none';
 });
 resize();
 addEventListener('resize', resize);
 addEventListener('orientationchange', () => setTimeout(scheduleResize, 250));
 document.addEventListener('fullscreenchange', scheduleResize);
-if (window.visualViewport) { visualViewport.addEventListener('resize', resize); }
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 frame();
-if (qs.has('demo') || qs.has('autostart')) boot();
+if (qs.has('autostart')) { initAudio(); startGame(qs.get('song') || 'fur-elise'); startEl.style.display = 'none'; }
 
 // ---------- test hooks ----------
-window.__ag = {
+window.__ap = {
   get style() { return styleMode; },
   setStyle,
-  get demo() { return demo; },
-  get hands() { return slots.filter(Boolean).length; },
+  get running() { return G.running; },
+  get score() { return G.score; },
+  get streak() { return G.streak; },
+  get best() { return G.best; },
+  get misses() { return G.misses; },
+  get tiles() { return G.tiles.length; },
   get notes() { return AU.notes; },
   get lastNote() { return noteName(AU.lastMidi); },
   get audioState() { return AU.ac ? AU.ac.state : 'none'; },
   get muted() { return AU.muted; },
   get size() { return { w: W, h: H, dpr }; },
-  get delegate() { return delegateUsed; },
-  get detectCount() { return detectCount; },
-  get detectErr() { return detectErrMsg; },
-  get videoState() { return { ready: video.readyState, w: vidW(), h: vidH(), rvfc: useRVFC }; },
-  keys() { const k = keyboardLayout(); return { white: k.whites.length, black: k.blacks.length, top: k.top, kh: k.kh }; },
-  get pressed() { return [...pressedNow]; },
-  press(midi, ms) { noteOn(midi, 0.8); setTimeout(() => noteOff(midi), ms || 400); return noteName(midi); },
+  get board() { const l = layout(); return { hitY: l.hitY, tileH: l.tileH, laneW: l.laneW, interval: G.interval, speed: fallSpeed() }; },
+  start: startGame,
+  get song() { return G.song ? G.song.id : null; },
+  get songNotes() { return G.song && !G.song.free ? songNotes(G.song).slice(0, 8).map(n => noteName(n.m)) : []; },
+  songs: () => SONGS.map(s => s.id),
+  get noteIdx() { return G.noteIdx; },
+  openPicker() { pickBtn.click(); return true; },
+  tap(lane) { const l = layout(); return tap((lane == null ? 1 : lane) * l.laneW + l.laneW / 2, l.hitY); },
+  tapAt(x, y) { return tap(x, y); },
+  // put a tile right on the line so a test can hit it deterministically
+  feed(lane) {
+    const l = layout();
+    G.tiles.push({ lane: lane == null ? 1 : lane, y: l.hitY - l.tileH / 2, midi: SCALE[TUNE[G.tuneIdx++ % TUNE.length] % SCALE.length], hitAt: -1, dead: false });
+    return G.tiles.length;
+  },
+  strike(midi) { strike(midi || 69, 0.85); return noteName(midi || 69); },
   audioPeak(ms) {
     return new Promise(res => {
       if (!AU.analyser) return res({ ok: false, reason: 'no analyser' });
