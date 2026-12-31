@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Air Guitar</title>
+<title>Air Piano</title>
 <style>
   html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;background:#000;overflow:hidden;
     overscroll-behavior:none;touch-action:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
@@ -26,24 +26,24 @@
     color:#b9a98f;pointer-events:none;transition:opacity .5s;z-index:5;padding:0 20px;line-height:1.6}
   #bar{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;
     justify-content:center;gap:14px;padding:0 16px;z-index:6;direction:ltr}
-  #chord{font-size:30px;font-weight:700;letter-spacing:1px;color:#ffd27a;min-width:74px;text-align:center;
+  #note{font-size:26px;font-weight:700;letter-spacing:1px;color:#ffd27a;min-width:78px;text-align:center;
     text-shadow:0 0 18px rgba(255,170,70,.65);font-variant-numeric:tabular-nums}
-  #chordlab{font-size:11px;color:#8d7d64;text-align:center;letter-spacing:.5px}
-  #mute{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,200,120,.3);background:rgba(30,20,8,.7);
-    color:#ffd27a;font-size:18px;display:flex;align-items:center;justify-content:center;padding:0}
+  #notelab{font-size:11px;color:#8d7d64;text-align:center;letter-spacing:.5px}
   #style{width:40px;height:40px;border-radius:50%;border:1px solid rgba(120,255,150,.35);background:rgba(10,26,14,.7);
     color:#7dff9a;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0}
+  #mute{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,200,120,.3);background:rgba(30,20,8,.7);
+    color:#ffd27a;font-size:18px;display:flex;align-items:center;justify-content:center;padding:0}
   #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:30px;text-align:center;
     font-size:15px;line-height:1.7;color:#ffc7a0;background:#000;z-index:20}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="hint">إيدك الشمال على الرقبة تختار الكورد، وإيدك اليمين بتضرب على الأوتار</div>
-<div id="bar"><div><div id="chord">Em</div><div id="chordlab">CHORD</div></div><button id="style" aria-label="بدّل الشكل">خام</button><button id="mute" aria-label="الصوت">🔊</button></div>
+<div id="hint">حرّك إيديك فوق الكيبورد، وكل صباع يلمس مفتاح بيشغّل النوتة</div>
+<div id="bar"><div><div id="note">C4</div><div id="notelab">NOTE</div></div><button id="style" aria-label="بدّل الشكل">خام</button><button id="mute" aria-label="الصوت">🔊</button></div>
 <div id="start">
-  <h1>Air Guitar</h1>
-  <p>افرد إيديك قدام الكاميرا: إيدك الشمال بتمسك رقبة الجيتار وتغيّر الكورد، وإيدك اليمين بتضرب على الأوتار. الصوت كله بيتعمل على تليفونك، والفيديو مش بيتسجّل ولا بيطلع من الجهاز.</p>
+  <h1>Air Piano</h1>
+  <p>كيبورد بيانو قدامك في الهوا: حرّك إيديك وخلّي صوابعك تلمس المفاتيح، وكل مفتاح بيطلع نوتته. الصوت كله بيتعمل على تليفونك، والفيديو مش بيتسجّل ولا بيطلع من الجهاز.</p>
   <button id="go">ابدأ</button>
 </div>
 <div id="err"></div>
@@ -55,7 +55,7 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const startEl = document.getElementById('start');
 const errEl = document.getElementById('err');
 const hintEl = document.getElementById('hint');
-const chordEl = document.getElementById('chord');
+const noteEl = document.getElementById('note');
 const muteBtn = document.getElementById('mute');
 const styleBtn = document.getElementById('style');
 
@@ -79,6 +79,7 @@ function resize() {
   H = Math.round(de.clientHeight || window.innerHeight);
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  layoutDirty = true;
 }
 function scheduleResize() { resize(); setTimeout(resize, 80); setTimeout(resize, 320); }
 
@@ -96,7 +97,7 @@ async function goFullscreen() {
       const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
       if (req) { const p = req.call(el, { navigationUI: 'hide' }); if (p && p.then) await p; }
     }
-  } catch (e) { console.info('ag: fullscreen refused', e && e.name); }
+  } catch (e) { console.info('ap: fullscreen refused', e && e.name); }
   try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('portrait'); } catch (e) {}
   try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
   hideBars(); scheduleResize();
@@ -172,73 +173,91 @@ function predicted(slot, nowSec) {
 }
 function handList(nowSec) { const out = []; for (const s of slots) if (s) out.push(predicted(s, nowSec)); return out; }
 
-// ---------- guitar data ----------
-const TUNE = [40, 45, 50, 55, 59, 64];      // E2 A2 D3 G3 B3 E4
-const CHORDS = [
-  { name: 'Em', f: [0, 2, 2, 0, 0, 0] },
-  { name: 'Am', f: [-1, 0, 2, 2, 1, 0] },
-  { name: 'C',  f: [-1, 3, 2, 0, 1, 0] },
-  { name: 'G',  f: [3, 2, 0, 0, 0, 3] },
-  { name: 'D',  f: [-1, -1, 0, 2, 3, 2] },
-  { name: 'A',  f: [-1, 0, 2, 2, 2, 0] },
-  { name: 'E',  f: [0, 2, 2, 1, 0, 0] }
-];
+// ---------- the keyboard: two octaves, C4 to C6 ----------
+const MIDI_LO = 60, MIDI_HI = 84;
+const BLACKS = new Set([1, 3, 6, 8, 10]);
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const noteName = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
 const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
-function stringHz(chordIdx, s) {
-  const fr = CHORDS[chordIdx].f[s];
-  if (fr < 0) return 0;
-  return midiHz(TUNE[s] + fr);
+const isBlack = m => BLACKS.has(m % 12);
+
+let layoutDirty = true, K = null;
+function keyboardLayout() {
+  if (K && !layoutDirty) return K;
+  const margin = 6;
+  const top = Math.round(H * 0.50);
+  const kh = Math.max(90, Math.min(H * 0.22, 190));
+  let nW = 0;
+  for (let m = MIDI_LO; m <= MIDI_HI; m++) if (!isBlack(m)) nW++;
+  const ww = (W - margin * 2) / nW;
+  const whites = [], blacks = [];
+  let wi = 0;
+  for (let m = MIDI_LO; m <= MIDI_HI; m++) {
+    if (isBlack(m)) {
+      const bw = ww * 0.62;
+      blacks.push({ m, x: margin + wi * ww - bw / 2, w: bw, h: kh * 0.62 });
+    } else {
+      whites.push({ m, x: margin + wi * ww, w: ww, h: kh });
+      wi++;
+    }
+  }
+  K = { top, kh, ww, margin, whites, blacks };
+  layoutDirty = false;
+  return K;
+}
+function keyAt(x, y, k) {
+  if (y < k.top || y > k.top + k.kh) return null;
+  if (y <= k.top + k.kh * 0.62) {
+    for (const b of k.blacks) if (x >= b.x && x <= b.x + b.w) return b;
+  }
+  for (const w of k.whites) if (x >= w.x && x <= w.x + w.w) return w;
+  return null;
 }
 
-// ---------- audio: Karplus-Strong plucked strings, all synthesised ----------
-const AU = { ac: null, master: null, comp: null, analyser: null, wet: null, cache: new Map(),
-             muted: false, plucks: 0, lastHz: 0, peak: 0 };
+// ---------- audio: a struck string per note, all synthesised ----------
+const AU = { ac: null, master: null, comp: null, analyser: null, cache: new Map(),
+             voices: new Map(), muted: false, notes: 0, lastMidi: 60 };
 
-function ksBuffer(hz, dur, sr) {
-  const N = Math.max(2, Math.round(sr / hz));
+// Additive piano tone: a stack of slightly stretched partials, each decaying faster
+// than the one below it, over a short hammer noise. Rendered once per note and kept.
+function pianoBuffer(midi, sr) {
+  const f0 = midiHz(midi);
+  const dur = Math.max(1.1, Math.min(3.2, 3.6 - (midi - 48) * 0.06));
   const n = Math.ceil(sr * dur);
   const out = new Float32Array(n);
-  const line = new Float32Array(N);
-  // excitation: a short lowpassed noise burst, like a pick on a string
-  let prev = 0;
-  for (let i = 0; i < N; i++) {
-    const w = Math.random() * 2 - 1;
-    prev = prev * 0.55 + w * 0.45;
-    line[i] = prev;
+  const parts = midi < 66 ? 10 : midi < 76 ? 8 : 6;
+  for (let k = 1; k <= parts; k++) {
+    const fk = f0 * k * Math.sqrt(1 + 0.0004 * k * k);       // inharmonicity
+    if (fk > sr * 0.45) break;
+    const amp = Math.pow(k, -1.65) * (k === 1 ? 1 : 0.92);
+    const dec = 0.9 + 0.55 * (k - 1) + f0 / 900;             // higher partials die first
+    const w = 2 * Math.PI * fk / sr;
+    for (let i = 0; i < n; i++) out[i] += amp * Math.sin(w * i) * Math.exp(-dec * i / sr);
   }
-  // pick transient, brighter than the body of the string
-  for (let i = 0; i < Math.min(N, Math.round(sr * 0.004)); i++) line[i] += (Math.random() * 2 - 1) * 0.55;
-  // damping: higher strings lose energy faster, and the loop smooths as it decays
-  const damp = 0.9955 - Math.min(0.006, hz / 900000);
-  let idx = 0, prevOut = 0;
-  for (let i = 0; i < n; i++) {
-    const cur = line[idx];
-    const nxt = line[(idx + 1) % N];
-    const avg = (cur + nxt) * 0.5;
-    line[idx] = avg * damp;
-    out[i] = cur;
-    idx = (idx + 1) % N;
+  const atk = Math.max(8, Math.round(sr * 0.004));           // 4ms attack
+  for (let i = 0; i < atk; i++) out[i] *= i / atk;
+  let lp = 0;                                                // hammer
+  const hn = Math.round(sr * 0.02);
+  for (let i = 0; i < hn; i++) {
+    lp = lp * 0.7 + (Math.random() * 2 - 1) * 0.3;
+    out[i] += lp * 0.22 * Math.exp(-i / (sr * 0.005));
   }
-  // gentle fade-out tail so nothing clicks, and a little body thump
-  const fade = Math.round(sr * 0.06);
+  const fade = Math.round(sr * 0.08);                        // tail
   for (let i = 0; i < fade && i < n; i++) out[n - 1 - i] *= i / fade;
   let peak = 1e-6;
   for (let i = 0; i < n; i++) { const a = Math.abs(out[i]); if (a > peak) peak = a; }
-  const k = 0.92 / peak;
-  for (let i = 0; i < n; i++) out[i] *= k;
+  const g = 0.9 / peak;
+  for (let i = 0; i < n; i++) out[i] *= g;
   return out;
 }
-
-function pluckBuffer(hz) {
-  const key = hz.toFixed(1);
-  let buf = AU.cache.get(key);
+function noteBuffer(midi) {
+  let buf = AU.cache.get(midi);
   if (buf) return buf;
   const ac = AU.ac;
-  const dur = Math.min(2.6, Math.max(1.4, 2.2 - (hz - 80) / 1200));
-  const data = ksBuffer(hz, dur, ac.sampleRate);
+  const data = pianoBuffer(midi, ac.sampleRate);
   buf = ac.createBuffer(1, data.length, ac.sampleRate);
   buf.copyToChannel(data, 0);
-  AU.cache.set(key, buf);
+  AU.cache.set(midi, buf);
   return buf;
 }
 
@@ -251,154 +270,91 @@ function initAudio() {
   comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4.5;
   comp.attack.value = 0.003; comp.release.value = 0.18;
   const analyser = ac.createAnalyser(); analyser.fftSize = 2048;
-  // small room, synthesised impulse: noise under a decaying envelope
-  const len = Math.round(ac.sampleRate * 1.5);
+  const len = Math.round(ac.sampleRate * 1.5);               // small room, synthesised
   const ir = ac.createBuffer(2, len, ac.sampleRate);
   for (let c = 0; c < 2; c++) {
     const d = ir.getChannelData(c);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6) * 0.5;
   }
   const conv = ac.createConvolver(); conv.buffer = ir;
-  const wet = ac.createGain(); wet.gain.value = 0.16;
+  const wet = ac.createGain(); wet.gain.value = 0.15;
   const dry = ac.createGain(); dry.gain.value = 1.0;
   master.connect(dry); dry.connect(comp);
   master.connect(conv); conv.connect(wet); wet.connect(comp);
   comp.connect(analyser); analyser.connect(ac.destination);
-  AU.ac = ac; AU.master = master; AU.comp = comp; AU.analyser = analyser; AU.wet = wet;
+  AU.ac = ac; AU.master = master; AU.comp = comp; AU.analyser = analyser;
 }
 
-function pluck(s, vel, when) {
-  if (!AU.ac) return;
-  const hz = stringHz(chordIdx, s);
-  if (!hz) return;
+function noteOn(midi, vel) {
+  if (!AU.ac || !midi) return;
   const ac = AU.ac;
+  const old = AU.voices.get(midi);
+  if (old) { try { old.src.stop(); } catch (e) {} AU.voices.delete(midi); }
   const src = ac.createBufferSource();
-  src.buffer = pluckBuffer(hz);
-  src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.0035;
+  src.buffer = noteBuffer(midi);
   const g = ac.createGain();
-  const v = Math.max(0.05, Math.min(1, vel));
-  g.gain.value = (0.16 + 0.42 * v) * (s < 2 ? 1.0 : s < 4 ? 0.92 : 0.86);
+  const v = Math.max(0.05, Math.min(1, vel == null ? 0.8 : vel));
+  g.gain.value = 0.15 + 0.17 * v;
   const lp = ac.createBiquadFilter();
-  lp.type = 'lowpass'; lp.frequency.value = 3200 + 2600 * v; lp.Q.value = 0.4;
+  lp.type = 'lowpass'; lp.frequency.value = 4200 + 3000 * v; lp.Q.value = 0.3;
   src.connect(g); g.connect(lp); lp.connect(AU.master);
-  const t = when != null ? when : ac.currentTime + 0.002;
-  src.start(t);
-  src.stop(t + src.buffer.duration);
-  AU.plucks++; AU.lastHz = hz;
+  src.start(ac.currentTime + 0.001);
+  AU.voices.set(midi, { src, g });
+  AU.notes++; AU.lastMidi = midi;
+  noteEl.textContent = noteName(midi);
+}
+function noteOff(midi) {
+  const v = AU.voices.get(midi);
+  if (!v || !AU.ac) return;
+  const t = AU.ac.currentTime;
+  try {
+    v.g.gain.setTargetAtTime(0.0001, t, 0.07);
+    v.src.stop(t + 0.35);
+  } catch (e) {}
+  AU.voices.delete(midi);
 }
 
-// ---------- guitar geometry, anchored to the hands ----------
+// ---------- fingers on the keys ----------
 const TIPS = [4, 8, 12, 16, 20];
 const EDGES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
   [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-
-let chordIdx = 0, chordAt = 0, lastChordShown = '';
-const flash = new Array(6).fill(-9);
-const flashVel = new Array(6).fill(0);
-const cool = new Array(6).fill(0);
-let strumPrev = null;
+const held = new Map();            // "hand-finger" -> {midi}
+const pressedNow = new Set();
 
 function palm(pts) {
   let x = 0, y = 0; for (const i of [0, 5, 9, 13, 17]) { x += pts[i].x; y += pts[i].y; }
   return { x: x / 5, y: y / 5 };
 }
-function handSize(pts) {
-  const w = Math.hypot(pts[5].x - pts[17].x, pts[5].y - pts[17].y);
-  const l = Math.hypot(pts[0].x - pts[9].x, pts[0].y - pts[9].y);
-  return Math.max(12, Math.max(w * 1.15, l * 1.05));
-}
 
-// The guitar hangs off a SLOW average of the strumming fingertip, not its live
-// position: the strings stay put while the finger sweeps across them, and the whole
-// instrument still travels with him when he moves his hand somewhere else.
-let smRef = null;
-
-// hands come in ordered left-to-right on screen: the left one frets, the right one strums
-function geomFrom(handsPx, dt) {
-  if (!handsPx.length) { smRef = null; return null; }
-  const hs = Math.min(handSize(handsPx[handsPx.length - 1]), Math.min(W, H) * 0.30);
-  let fretHand = null, strumHand = null;
-  if (handsPx.length >= 2) { fretHand = handsPx[0]; strumHand = handsPx[1]; }
-  else if (palm(handsPx[0]).x < W * 0.5) fretHand = handsPx[0];
-  else strumHand = handsPx[0];
-  const fret = fretHand ? palm(fretHand) : null;
-  // a guitar neck is about four hand-lengths long: fixed in the air, so sliding the
-  // fretting hand along it really does move from one chord to the next
-  const L = Math.min(Math.max(hs * 3.6, W * 0.42), W * 0.95);
-
-  let ax = -1, ay = -0.12, origin, tip = null;
-  if (strumHand) {
-    tip = { x: strumHand[8].x, y: strumHand[8].y };
-    origin = tip;
-    if (fret) {
-      ax = fret.x - tip.x; ay = fret.y - tip.y;
-      const d = Math.hypot(ax, ay) || 1;
-      if (d > hs * 1.2) { ax /= d; ay /= d; } else { ax = -1; ay = -0.12; }
+// A fingertip sounds its key while it is inside the key bed; sliding plays a
+// glissando, several fingers at once play a chord, lifting the finger damps it.
+function handleFingers(handsPx, k, now) {
+  pressedNow.clear();
+  const seen = new Set();
+  handsPx.forEach((pts, hi) => {
+    for (const tip of TIPS) {
+      const p = pts[tip];
+      const id = hi + '-' + tip;
+      seen.add(id);
+      const key = keyAt(p.x, p.y, k);
+      const prev = held.get(id);
+      if (key) {
+        pressedNow.add(key.m);
+        if (!prev) { held.set(id, { midi: key.m }); noteOn(key.m, 0.8); }
+        else if (prev.midi !== key.m) { noteOff(prev.midi); prev.midi = key.m; noteOn(key.m, 0.8); }
+      } else if (prev) { noteOff(prev.midi); held.delete(id); }
     }
-  } else {
-    origin = { x: fret.x - ax * L * 0.62, y: fret.y - ay * L * 0.62 };   // neck under that hand
-    origin.x = Math.max(W * 0.10, Math.min(W * 0.92, origin.x));
-    origin.y = Math.max(H * 0.08, Math.min(H * 0.92, origin.y));
-  }
-  if (ax > 0) { ax = -ax; ay = -ay; }                    // neck always points to the headstock side
-
-  const tau = 0.5, step = Math.max(0.001, Math.min(0.1, dt || 0.016));
-  if (!smRef) smRef = { o: { x: origin.x, y: origin.y }, a: { x: ax, y: ay } };
-  else {
-    const k = 1 - Math.exp(-step / tau);
-    smRef.o.x += k * (origin.x - smRef.o.x); smRef.o.y += k * (origin.y - smRef.o.y);
-    smRef.a.x += k * (ax - smRef.a.x); smRef.a.y += k * (ay - smRef.a.y);
-    const n = Math.hypot(smRef.a.x, smRef.a.y) || 1; smRef.a.x /= n; smRef.a.y /= n;
-  }
-  const axis = { x: smRef.a.x, y: smRef.a.y }, perp = { x: -axis.y, y: axis.x };
-  const sp = Math.max(7.5, Math.min(16, hs * 0.10));
-  return { anchor: { x: smRef.o.x, y: smRef.o.y }, axis, perp, L, hs, sp, fret, strum: tip };
-}
-
-function chordFromGeom(g) {
-  if (!g || !g.fret) return;
-  const dx = g.fret.x - g.anchor.x, dy = g.fret.y - g.anchor.y;
-  const u = dx * g.axis.x + dy * g.axis.y;
-  const v = dx * g.perp.x + dy * g.perp.y;
-  if (Math.abs(v) > g.hs * 2.0) return;                  // hand is not on the neck: keep the chord
-  const t = Math.max(0, Math.min(0.999, (u / g.L - 0.18) / 0.74));
-  const idx = Math.min(CHORDS.length - 1, Math.floor(t * CHORDS.length));
-  const now = performance.now() / 1000;
-  if (idx !== chordIdx && now - chordAt > 0.09) { chordIdx = idx; chordAt = now; }
-}
-
-// the strumming fingertip crossing the string lines, in the order it crosses them
-function strumFromGeom(g, now) {
-  if (!g || !g.strum) return;
-  const dx = g.strum.x - g.anchor.x, dy = g.strum.y - g.anchor.y;
-  const u = dx * g.axis.x + dy * g.axis.y;
-  const v = dx * g.perp.x + dy * g.perp.y;
-  const prev = strumPrev;
-  strumPrev = { u, v, t: now };
-  if (!prev || now - prev.t > 0.30) return;              // hand reappeared: no stroke yet
-  if (u < -g.L * 0.15 || u > g.L * 0.85) return;
-  const dv = v - prev.v, dt = Math.max(0.008, now - prev.t);
-  if (Math.abs(dv) < 1.2) return;
-  const vel = Math.max(0.18, Math.min(1, Math.abs(dv) / dt / 2600));
-  const dir = dv > 0 ? 1 : -1;
-  const hits = [];
-  for (let i = 0; i < 6; i++) {
-    const o = (i - 2.5) * g.sp;
-    if ((prev.v - o) * (v - o) <= 0) hits.push(i);
-  }
-  if (!hits.length) return;
-  hits.sort((a, b) => dir > 0 ? a - b : b - a);          // the order the finger crossed them
-  hits.forEach((i, k) => {
-    if (now - cool[i] < 0.035) return;
-    cool[i] = now;
-    flash[i] = now; flashVel[i] = vel;
-    pluck(i, vel, AU.ac ? AU.ac.currentTime + 0.001 + k * 0.004 : null);
   });
+  for (const [id, v] of [...held]) {
+    if (!seen.has(id)) { noteOff(v.midi); held.delete(id); }   // hand left the frame
+  }
 }
 
 // ---------- drawing ----------
 const GOLD = [255, 206, 120], AMBER = [255, 150, 60], CORE = [255, 248, 224], WOOD = [58, 30, 14];
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const RAW = { bone: '#2ee04a', joint: '#ff2b2b', dot: '#ffffff' };
+let styleMode = 'neon';            // 'neon' = the gold look, 'raw' = his video's overlay
 
 function drawHands(handsPx) {
   ctx.lineCap = 'round';
@@ -414,104 +370,107 @@ function drawHands(handsPx) {
   }
 }
 
-function drawGuitar(g, now) {
-  const { anchor, axis, L, hs, sp } = g;
-  const bodyR = Math.max(hs * 0.72, Math.min(hs * 0.95, L * 0.26));
-  const ang = Math.atan2(axis.y, axis.x);
-  ctx.save();
-  ctx.translate(anchor.x, anchor.y);
-  ctx.rotate(ang);
-
-  // body: the big bout away from the neck, the small bout toward it, over the strumming hand
-  const bouts = [
-    { x: -bodyR * 0.05, rx: bodyR * 0.95, ry: bodyR * 1.12 },
-    { x:  bodyR * 0.68, rx: bodyR * 0.66, ry: bodyR * 0.80 }
-  ];
-  for (const b of bouts) {
-    const grd = ctx.createRadialGradient(b.x, 0, bodyR * 0.08, b.x, 0, Math.max(b.rx, b.ry));
-    grd.addColorStop(0, rgba(WOOD, 0.60));
-    grd.addColorStop(0.72, rgba(WOOD, 0.42));
-    grd.addColorStop(1, rgba(AMBER, 0.10));
-    ctx.fillStyle = grd;
-    ctx.beginPath(); ctx.ellipse(b.x, 0, b.rx, b.ry, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = rgba(GOLD, 0.42); ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(b.x, 0, b.rx, b.ry, 0, 0, Math.PI * 2); ctx.stroke();
-  }
-  // sound hole and bridge
-  const holeX = bodyR * 0.10;
-  ctx.fillStyle = 'rgba(8,4,2,0.88)';
-  ctx.beginPath(); ctx.arc(holeX, 0, bodyR * 0.26, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = rgba(GOLD, 0.7); ctx.lineWidth = 1.6;
-  ctx.beginPath(); ctx.arc(holeX, 0, bodyR * 0.26, 0, Math.PI * 2); ctx.stroke();
-  const bridgeX = -bodyR * 0.55;
-  ctx.fillStyle = rgba(CORE, 0.30);
-  ctx.fillRect(bridgeX - 3, -sp * 3.1, 6, sp * 6.2);
-
-  // neck: tapered slab from the body to the headstock
-  const nx0 = bodyR * 1.28, nx1 = L;
-  const w0 = sp * 3.5, w1 = sp * 2.6;
-  ctx.beginPath();
-  ctx.moveTo(nx0, -w0); ctx.lineTo(nx1, -w1); ctx.lineTo(nx1, w1); ctx.lineTo(nx0, w0); ctx.closePath();
-  ctx.fillStyle = 'rgba(26,14,7,0.60)'; ctx.fill();
-  ctx.strokeStyle = rgba(GOLD, 0.5); ctx.lineWidth = 1.8; ctx.stroke();
-  const hsLen = Math.max(18, hs * 0.6);
-  ctx.fillStyle = 'rgba(34,18,9,0.72)';
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(nx1, -w1 * 1.2, hsLen, w1 * 2.4, 6);
-  else ctx.rect(nx1, -w1 * 1.2, hsLen, w1 * 2.4);
-  ctx.fill(); ctx.strokeStyle = rgba(GOLD, 0.55); ctx.lineWidth = 1.6; ctx.stroke();
-
-  // frets: closer together toward the body
-  const span = nx1 - nx0;
-  ctx.strokeStyle = rgba(CORE, 0.18); ctx.lineWidth = 1;
-  for (let n = 1; n <= 14; n++) {
-    const x = nx0 + span * (1 - Math.pow(2, -n / 12));
-    ctx.beginPath(); ctx.moveTo(x, -w0 * 1.02); ctx.lineTo(x, w0 * 1.02); ctx.stroke();
-  }
-
-  // the chord he is holding: dots on the fretted strings, right where the neck starts
-  const ch = CHORDS[chordIdx];
-  for (let s = 0; s < 6; s++) {
-    const fr = ch.f[s], y = (s - 2.5) * sp, mx = nx0 + span * 0.06;
-    if (fr < 0) {
-      ctx.strokeStyle = rgba(AMBER, 0.55); ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(mx - 3, y - 3); ctx.lineTo(mx + 3, y + 3);
-      ctx.moveTo(mx + 3, y - 3); ctx.lineTo(mx - 3, y + 3); ctx.stroke();
-    } else if (fr > 0) {
-      const x = nx0 + span * (1 - Math.pow(2, -fr / 12)) + 2;
-      ctx.fillStyle = rgba(CORE, 0.85);
-      ctx.beginPath(); ctx.arc(x, y, Math.max(2, sp * 0.26), 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  // strings: lit and vibrating for a moment after each pluck
-  for (let s = 0; s < 6; s++) {
-    const y0 = (s - 2.5) * sp;
-    const age = now - flash[s];
-    const on = age >= 0 && age < 0.45 ? (1 - age / 0.45) : 0;
-    const vib = on * (1.4 + 3.4 * flashVel[s]) * Math.sin(age * 62 + s * 1.7);
+function drawHandsRaw(handsPx) {
+  ctx.lineCap = 'round';
+  for (const pts of handsPx) {
+    ctx.strokeStyle = RAW.bone; ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(bridgeX, y0);
-    ctx.quadraticCurveTo((bridgeX + nx1) * 0.5, y0 + vib, nx1, y0);
-    if (on > 0.02) {
-      ctx.strokeStyle = rgba(AMBER, 0.14 * on); ctx.lineWidth = 5 * on; ctx.stroke();
-    }
-    ctx.strokeStyle = on > 0.02 ? rgba(CORE, 0.45 + 0.3 * on) : rgba(CORE, 0.40);
-    ctx.lineWidth = on > 0.02 ? 1.2 + 1.0 * on : 1.2;
+    for (const [a, b] of EDGES) { ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); }
     ctx.stroke();
-  }
-  ctx.restore();
-
-  // the strumming fingertip gets a spark
-  if (g.strum) {
-    ctx.fillStyle = rgba(AMBER, 0.22);
-    ctx.beginPath(); ctx.arc(g.strum.x, g.strum.y, 13, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = rgba(CORE, 0.95);
-    ctx.beginPath(); ctx.arc(g.strum.x, g.strum.y, 3.4, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 21; i++) {
+      ctx.beginPath(); ctx.fillStyle = RAW.joint; ctx.arc(pts[i].x, pts[i].y, 3.4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.fillStyle = RAW.dot; ctx.arc(pts[i].x, pts[i].y, 1.3, 0, Math.PI * 2); ctx.fill();
+    }
   }
 }
 
-// ---------- synthetic hands for demo / probe ----------
+// wrist to middle knuckle is about 9cm on an adult hand: that is the ruler
+function pxPerCm(pts) {
+  return Math.max(1, Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y) / 9);
+}
+function drawMeasure(A, B) {
+  const a = A[9], b = B[9];
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  const step = 12;
+  for (let d = step, i = 0; d < len - 3; d += step, i++) {
+    const px2 = a.x + ux * d, py2 = a.y + uy * d, h = i % 5 === 4 ? 9 : 4.5;
+    ctx.beginPath(); ctx.moveTo(px2 - nx * h, py2 - ny * h); ctx.lineTo(px2 + nx * h, py2 + ny * h); ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(a.x - nx * 7, a.y - ny * 7); ctx.lineTo(a.x + nx * 7, a.y + ny * 7);
+  ctx.moveTo(b.x - nx * 7, b.y - ny * 7); ctx.lineTo(b.x + nx * 7, b.y + ny * 7);
+  ctx.stroke();
+  const cm = Math.round(len / ((pxPerCm(A) + pxPerCm(B)) / 2));
+  const mx = (a.x + b.x) / 2 + nx * 22, my = (a.y + b.y) / 2 + ny * 22;
+  ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const txt = cm + ' cm', w = ctx.measureText(txt).width;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(mx - w / 2 - 4, my - 20, w + 8, 14);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.direction = 'ltr';                       // the page is RTL: keep "23 cm" the right way round
+  ctx.fillText(txt, mx, my - 13);
+  ctx.direction = 'inherit'; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+}
+
+// The keyboard, drawn as a wireframe: white keys outlined, black keys solid, and a
+// key filled in while a finger is on it.
+function drawPiano(k, pressed, raw) {
+  const line = raw ? 'rgba(255,255,255,0.85)' : rgba(GOLD, 0.62);
+  const whiteFill = raw ? 'rgba(0,0,0,0.28)' : 'rgba(26,14,7,0.55)';
+  const blackFill = raw ? 'rgba(0,0,0,0.9)' : 'rgba(14,8,4,0.92)';
+  const hot = raw ? 'rgba(255,43,43,0.62)' : rgba(AMBER, 0.72);
+  const hotLine = raw ? '#ff2b2b' : rgb3(CORE, 0.95);
+  ctx.lineCap = 'butt';
+
+  for (const w of k.whites) {
+    ctx.fillStyle = pressed.has(w.m) ? hot : whiteFill;
+    ctx.fillRect(w.x, k.top, w.w, k.h);
+    ctx.strokeStyle = pressed.has(w.m) ? hotLine : line;
+    ctx.lineWidth = pressed.has(w.m) ? 2 : 1.3;
+    ctx.strokeRect(w.x + 0.5, k.top + 0.5, w.w - 1, w.h - 1);
+  }
+  for (const b of k.blacks) {
+    ctx.fillStyle = pressed.has(b.m) ? hot : blackFill;
+    ctx.fillRect(b.x, k.top, b.w, b.h);
+    ctx.strokeStyle = pressed.has(b.m) ? hotLine : line;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(b.x + 0.5, k.top + 0.5, b.w - 1, b.h - 1);
+  }
+  // note names on the C keys, so he can find middle C
+  ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.direction = 'ltr';
+  for (const w of k.whites) {
+    if (w.m % 12 !== 0) continue;
+    ctx.fillStyle = raw ? 'rgba(255,255,255,0.85)' : rgba(GOLD, 0.85);
+    ctx.fillText(noteName(w.m), w.x + w.w / 2, k.top + k.kh - 9);
+  }
+  ctx.direction = 'inherit'; ctx.textAlign = 'start';
+  // the bed under the keys
+  ctx.strokeStyle = raw ? 'rgba(255,255,255,0.5)' : rgba(GOLD, 0.35);
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(k.margin, k.top + k.kh + 3); ctx.lineTo(W - k.margin, k.top + k.kh + 3); ctx.stroke();
+}
+const rgb3 = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+// ---------- style switch ----------
+function setStyle(m, remember) {
+  styleMode = m === 'raw' ? 'raw' : 'neon';
+  if (remember !== false) { try { localStorage.setItem('ag-style', styleMode); } catch (e) {} }
+  styleBtn.textContent = styleMode === 'raw' ? 'خام' : 'نيون';
+  styleBtn.style.color = styleMode === 'raw' ? '#7dff9a' : '#ffd27a';
+  styleBtn.style.borderColor = styleMode === 'raw' ? 'rgba(120,255,150,.35)' : 'rgba(255,200,120,.3)';
+  styleBtn.setAttribute('aria-label', styleMode === 'raw' ? 'بدّل للشكل الدهبي' : 'بدّل للشكل الخام');
+}
+try { const sv = localStorage.getItem('ag-style'); if (sv === 'raw' || sv === 'neon') styleMode = sv; } catch (e) {}
+{ const qsStyle = (qs.get('style') || '').toLowerCase(); if (qsStyle === 'raw' || qsStyle === 'neon') styleMode = qsStyle; }
+styleBtn.addEventListener('click', () => setStyle(styleMode === 'raw' ? 'neon' : 'raw'));
+setStyle(styleMode, false);
+
+// ---------- synthetic hands for demo ----------
 const HAND_TPL = [
   [0.00, 0.00],
   [-0.18, -0.10], [-0.32, -0.22], [-0.44, -0.33], [-0.55, -0.43],
@@ -527,12 +486,16 @@ function synthHand(cx, cy, scale, angle, mirror) {
     return { x: cx + lx * ca - ly * sa, y: cy + lx * sa + ly * ca };
   });
 }
+// hands come down from above the keys, fingers pointing at them
 function demoHands(t) {
-  const S = Math.min(W, H) * 0.40;
-  const strumY = H * 0.58 + Math.sin(t * 7.0) * Math.min(W, H) * 0.12;
+  const k = keyboardLayout();
+  const S = Math.min(W, H) * 0.32;
+  const lift = S * 0.80;                                  // fingertips sit this far below the palm
+  const y1 = k.top + k.kh * 0.30 - lift + Math.sin(t * 1.7) * S * 0.20;
+  const y2 = k.top + k.kh * 0.30 - lift + Math.cos(t * 1.35) * S * 0.20;
   return [
-    synthHand(W * 0.24 + Math.sin(t * 0.33) * W * 0.10, H * 0.55 + Math.sin(t * 0.5) * 8, S, -0.12, false),
-    synthHand(W * 0.74, strumY, S, 0.10, true)
+    synthHand(W * 0.32 + Math.sin(t * 0.7) * W * 0.10, y1, S, Math.PI, false),
+    synthHand(W * 0.68 + Math.cos(t * 0.62) * W * 0.10, y2, S, Math.PI, true)
   ];
 }
 
@@ -563,7 +526,7 @@ async function rebuildOnCPU() {
     landmarker = await HandLandmarker.createFromOptions(fileset,
       { baseOptions: { modelAssetPath: MODEL, delegate: 'CPU' }, runningMode: 'VIDEO', ...OPTS });
     delegateUsed = 'CPU'; slots = [null, null]; detectErrRun = 0;
-  } catch (e) { console.warn('ag: CPU rebuild failed', e); }
+  } catch (e) { console.warn('ap: CPU rebuild failed', e); }
 }
 
 // ---------- video ----------
@@ -589,7 +552,6 @@ function frame() {
   requestAnimationFrame(frame);
   if (!running) return;
   const nowMs = performance.now(), now = nowMs / 1000;
-  const dt = Math.min(0.06, Math.max(0.001, (nowMs - lastFrameAt) / 1000));
   lastFrameAt = nowMs;
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -607,163 +569,19 @@ function frame() {
     handsPx.sort((a, b) => palm(a).x - palm(b).x);
   }
 
-  const g = geomFrom(handsPx, dt);
-  if (g) { chordFromGeom(g); strumFromGeom(g, now); }
+  const k = keyboardLayout();
+  handleFingers(handsPx, k, now);
 
   if (styleMode === 'raw') {
-    if (g) drawGuitarRaw(g, now);
+    drawPiano(k, pressedNow, true);
     if (handsPx.length) drawHandsRaw(handsPx);
     if (handsPx.length >= 2) drawMeasure(handsPx[0], handsPx[1]);
   } else {
+    drawPiano(k, pressedNow, false);
     if (handsPx.length) drawHands(handsPx);
-    if (g) drawGuitar(g, now);
   }
-
-  const name = CHORDS[chordIdx].name;
-  if (name !== lastChordShown) { chordEl.textContent = name; lastChordShown = name; }
-  hintEl.style.opacity = handsPx.length >= 2 ? '0' : '1';
+  hintEl.style.opacity = handsPx.length ? '0' : '1';
 }
-
-// ---------- raw look: the overlay from his video ----------
-// Green bones, a red dot with a white centre on every landmark, and one thin white
-// measuring line with ticks between the hands. The guitar is drawn as a wireframe in
-// the same flat palette: no glow, no bloom, nothing additive.
-const RAW = { bone: '#2ee04a', joint: '#ff2b2b', dot: '#ffffff', line: '#ffffff' };
-let styleMode = 'neon';                      // 'neon' = the gold guitar, 'raw' = his video's overlay
-
-function drawHandsRaw(handsPx) {
-  ctx.lineCap = 'round';
-  for (const pts of handsPx) {
-    ctx.strokeStyle = RAW.bone; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (const [a, b] of EDGES) { ctx.moveTo(pts[a].x, pts[a].y); ctx.lineTo(pts[b].x, pts[b].y); }
-    ctx.stroke();
-    for (let i = 0; i < 21; i++) {
-      ctx.beginPath(); ctx.fillStyle = RAW.joint; ctx.arc(pts[i].x, pts[i].y, 3.4, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.fillStyle = RAW.dot; ctx.arc(pts[i].x, pts[i].y, 1.3, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-}
-
-// wrist to middle knuckle is about 9cm on an adult hand: that is the ruler
-function pxPerCm(pts) {
-  return Math.max(1, Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y) / 9);
-}
-
-function drawMeasure(A, B) {
-  const a = A[9], b = B[9];
-  const dx = b.x - a.x, dy = b.y - a.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-  ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 1.4;
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  const step = 12;
-  for (let d = step, k = 0; d < len - 3; d += step, k++) {
-    const px = a.x + ux * d, py = a.y + uy * d, h = k % 5 === 4 ? 9 : 4.5;
-    ctx.beginPath(); ctx.moveTo(px - nx * h, py - ny * h); ctx.lineTo(px + nx * h, py + ny * h); ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.moveTo(a.x - nx * 7, a.y - ny * 7); ctx.lineTo(a.x + nx * 7, a.y + ny * 7);
-  ctx.moveTo(b.x - nx * 7, b.y - ny * 7); ctx.lineTo(b.x + nx * 7, b.y + ny * 7);
-  ctx.stroke();
-  const cm = Math.round(len / ((pxPerCm(A) + pxPerCm(B)) / 2));
-  const mx = (a.x + b.x) / 2 + nx * 34, my = (a.y + b.y) / 2 + ny * 34;
-  ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-  const txt = cm + ' cm', w = ctx.measureText(txt).width;
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  ctx.fillRect(mx - w / 2 - 4, my - 20, w + 8, 14);
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.direction = 'ltr';                       // the page is RTL: keep "23 cm" the right way round
-  ctx.fillText(txt, mx, my - 13);
-  ctx.direction = 'inherit'; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
-}
-
-function drawGuitarRaw(g, now) {
-  const { anchor, axis, L, hs, sp } = g;
-  const bodyR = Math.max(hs * 0.72, Math.min(hs * 0.95, L * 0.26));
-  const ang = Math.atan2(axis.y, axis.x);
-  ctx.save();
-  ctx.translate(anchor.x, anchor.y);
-  ctx.rotate(ang);
-  ctx.lineCap = 'round';
-
-  const bouts = [
-    { x: -bodyR * 0.05, rx: bodyR * 0.95, ry: bodyR * 1.12 },
-    { x:  bodyR * 0.68, rx: bodyR * 0.66, ry: bodyR * 0.80 }
-  ];
-  for (const b of bouts) {
-    ctx.fillStyle = 'rgba(0,0,0,0.18)';
-    ctx.beginPath(); ctx.ellipse(b.x, 0, b.rx, b.ry, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.5; ctx.stroke();
-  }
-  const holeX = bodyR * 0.10;
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.arc(holeX, 0, bodyR * 0.26, 0, Math.PI * 2); ctx.stroke();
-  const bridgeX = -bodyR * 0.55;
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fillRect(bridgeX - 2.5, -sp * 3.05, 5, sp * 6.1);
-
-  const nx0 = bodyR * 1.28, nx1 = L, w0 = sp * 3.5, w1 = sp * 2.6;
-  ctx.beginPath();
-  ctx.moveTo(nx0, -w0); ctx.lineTo(nx1, -w1); ctx.lineTo(nx1, w1); ctx.lineTo(nx0, w0); ctx.closePath();
-  ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.fill();
-  ctx.strokeStyle = RAW.bone; ctx.lineWidth = 1.5; ctx.stroke();
-  const hsLen = Math.max(18, hs * 0.6);
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(nx1, -w1 * 1.2, hsLen, w1 * 2.4, 5);
-  else ctx.rect(nx1, -w1 * 1.2, hsLen, w1 * 2.4);
-  ctx.strokeStyle = 'rgba(46,224,74,0.85)'; ctx.lineWidth = 1.3; ctx.stroke();
-
-  const span = nx1 - nx0;
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1;
-  for (let n = 1; n <= 14; n++) {
-    const x = nx0 + span * (1 - Math.pow(2, -n / 12));
-    ctx.beginPath(); ctx.moveTo(x, -w0 * 1.02); ctx.lineTo(x, w0 * 1.02); ctx.stroke();
-  }
-
-  const ch = CHORDS[chordIdx];
-  for (let s = 0; s < 6; s++) {
-    const fr = ch.f[s], y = (s - 2.5) * sp, mx = nx0 + span * 0.06;
-    if (fr < 0) {
-      ctx.strokeStyle = 'rgba(255,43,43,0.9)'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(mx - 3, y - 3); ctx.lineTo(mx + 3, y + 3);
-      ctx.moveTo(mx + 3, y - 3); ctx.lineTo(mx - 3, y + 3); ctx.stroke();
-    } else if (fr > 0) {
-      const x = nx0 + span * (1 - Math.pow(2, -fr / 12)) + 2;
-      ctx.fillStyle = RAW.joint;
-      ctx.beginPath(); ctx.arc(x, y, Math.max(2.2, sp * 0.28), 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = RAW.dot;
-      ctx.beginPath(); ctx.arc(x, y, Math.max(0.9, sp * 0.10), 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  for (let s = 0; s < 6; s++) {
-    const y0 = (s - 2.5) * sp;
-    const age = now - flash[s];
-    const on = age >= 0 && age < 0.45 ? (1 - age / 0.45) : 0;
-    const vib = on * (1.2 + 3.0 * flashVel[s]) * Math.sin(age * 62 + s * 1.7);
-    ctx.beginPath();
-    ctx.moveTo(bridgeX, y0);
-    ctx.quadraticCurveTo((bridgeX + nx1) * 0.5, y0 + vib, nx1, y0);
-    ctx.strokeStyle = on > 0.02 ? `rgba(255,43,43,${0.55 + 0.45 * on})` : 'rgba(255,255,255,0.8)';
-    ctx.lineWidth = on > 0.02 ? 1.6 + 1.6 * on : 1.2;
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function setStyle(m, remember) {
-  styleMode = m === 'raw' ? 'raw' : 'neon';
-  if (remember !== false) { try { localStorage.setItem('ag-style', styleMode); } catch (e) {} }
-  styleBtn.textContent = styleMode === 'raw' ? 'خام' : 'نيون';
-  styleBtn.style.color = styleMode === 'raw' ? '#7dff9a' : '#ffd27a';
-  styleBtn.style.borderColor = styleMode === 'raw' ? 'rgba(120,255,150,.35)' : 'rgba(255,200,120,.3)';
-  styleBtn.setAttribute('aria-label', styleMode === 'raw' ? 'بدّل لشكل النيون' : 'بدّل للشكل الخام');
-}
-try { const sv = localStorage.getItem('ag-style'); if (sv === 'raw' || sv === 'neon') styleMode = sv; } catch (e) {}
-{ const qsStyle = (qs.get('style') || '').toLowerCase(); if (qsStyle === 'raw' || qsStyle === 'neon') styleMode = qsStyle; }
-styleBtn.addEventListener('click', () => setStyle(styleMode === 'raw' ? 'neon' : 'raw'));
-setStyle(styleMode, false);
 
 // ---------- boot ----------
 async function startCamera() {
@@ -778,7 +596,6 @@ async function startCamera() {
     let fired = 0;
     const onFrame = () => { fired++; if (running && !demo) detect(performance.now()); video.requestVideoFrameCallback(onFrame); };
     video.requestVideoFrameCallback(onFrame);
-    // some WebViews never deliver the callback: fall back to polling currentTime
     setTimeout(() => { if (!fired) useRVFC = false; }, 900);
   }
   updateProj();
@@ -796,7 +613,7 @@ async function boot() {
   if (qs.has('demo')) { demo = true; initAudio(); }
   else {
     const camP = startCamera();
-    const modelP = prepareModel().catch(e => { console.warn('ag: model', e); showErr('موديل تتبع اليد مش اتحمّل. جرّب تحديث الصفحة.'); });
+    const modelP = prepareModel().catch(e => { console.warn('ap: model', e); showErr('موديل تتبع اليد مش اتحمّل. جرّب تحديث الصفحة.'); });
     try { await camP; }
     catch (camErr) {
       console.warn(camErr);
@@ -828,39 +645,22 @@ if (qs.has('demo') || qs.has('autostart')) boot();
 
 // ---------- test hooks ----------
 window.__ag = {
-  get chord() { return CHORDS[chordIdx].name; },
-  get hands() { return slots.filter(Boolean).length; },
-  get demo() { return demo; },
-  get plucks() { return AU.plucks; },
-  get lastHz() { return AU.lastHz; },
-  get audioState() { return AU.ac ? AU.ac.state : 'none'; },
-  get muted() { return AU.muted; },
   get style() { return styleMode; },
   setStyle,
+  get demo() { return demo; },
+  get hands() { return slots.filter(Boolean).length; },
+  get notes() { return AU.notes; },
+  get lastNote() { return noteName(AU.lastMidi); },
+  get audioState() { return AU.ac ? AU.ac.state : 'none'; },
+  get muted() { return AU.muted; },
   get size() { return { w: W, h: H, dpr }; },
   get delegate() { return delegateUsed; },
-  get ready() { return !!landmarker; },
-  get running() { return running; },
-  get detectErr() { return detectErrMsg; },
-  get videoState() { return { ready: video.readyState, w: vidW(), h: vidH(), t: video.currentTime, rvfc: useRVFC }; },
   get detectCount() { return detectCount; },
-  get lastDetectMs() { return lastDetectMs; },
-  setChord(i) { chordIdx = Math.max(0, Math.min(CHORDS.length - 1, i | 0)); chordAt = performance.now() / 1000; return CHORDS[chordIdx].name; },
-  geom() { const h = demo ? demoHands(performance.now() / 1000) : handList(performance.now() / 1000).map(x => x.map(px)).sort((a, b) => palm(a).x - palm(b).x);
-           const g = geomFrom(h); return g ? { L: g.L, hs: g.hs, sp: g.sp, anchor: g.anchor, axis: g.axis, hands: h.length } : null; },
-  strumThrough(dir, uFrac) {
-    const h = demo ? demoHands(performance.now() / 1000)
-                   : handList(performance.now() / 1000).map(x => x.map(px)).sort((a, b) => palm(a).x - palm(b).x);
-    const g = geomFrom(h);
-    if (!g || !g.strum) return { ok: false, hands: h.length };
-    const d = dir || 1, u = g.L * (uFrac || 0.30);
-    const pt = v => ({ x: g.anchor.x + g.axis.x * u + g.perp.x * v, y: g.anchor.y + g.axis.y * u + g.perp.y * v });
-    const before = AU.plucks, t0 = performance.now() / 1000;
-    strumPrev = null; cool.fill(0);
-    g.strum = pt(-d * g.sp * 3.4); strumFromGeom(g, t0);
-    g.strum = pt(d * g.sp * 3.4); strumFromGeom(g, t0 + 0.06);
-    return { ok: true, newPlucks: AU.plucks - before, chord: CHORDS[chordIdx].name, lastHz: AU.lastHz };
-  },
+  get detectErr() { return detectErrMsg; },
+  get videoState() { return { ready: video.readyState, w: vidW(), h: vidH(), rvfc: useRVFC }; },
+  keys() { const k = keyboardLayout(); return { white: k.whites.length, black: k.blacks.length, top: k.top, kh: k.kh }; },
+  get pressed() { return [...pressedNow]; },
+  press(midi, ms) { noteOn(midi, 0.8); setTimeout(() => noteOff(midi), ms || 400); return noteName(midi); },
   audioPeak(ms) {
     return new Promise(res => {
       if (!AU.analyser) return res({ ok: false, reason: 'no analyser' });
@@ -876,24 +676,23 @@ window.__ag = {
       tick();
     });
   },
-  pitchOf(hz) {
-    const sr = 48000, d = ksBuffer(hz, 1.0, sr);
-    const from = Math.round(sr * 0.10), n = 8192;
-    let best = 0, bestLag = 0;
-    for (let lag = Math.round(sr / 1200); lag < sr / 60; lag++) {
-      let s = 0;
-      for (let i = 0; i < n; i += 2) s += d[from + i] * d[from + i + lag];
-      if (s > best) { best = s; bestLag = lag; }
-    }
-    return { hz: sr / bestLag, wanted: hz };
-  },
-  renderPluck(hz) {
-    const sr = 48000, d = ksBuffer(hz || 196, 1.6, sr);
+  renderNote(midi) {
+    const d = pianoBuffer(midi || 69, 48000);
     let peak = 0, sum = 0;
     for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; sum += d[i] * d[i]; }
     return { len: d.length, peak, rms: Math.sqrt(sum / d.length) };
   },
-  resume() { if (AU.ac && AU.ac.state === 'suspended') return AU.ac.resume().then(() => AU.ac.state); return AU.ac ? AU.ac.state : 'none'; }
+  pitchNote(midi) {
+    const sr = 48000, d = pianoBuffer(midi || 69, sr);
+    const from = Math.round(sr * 0.15), n = 8192;
+    let best = 0, bestLag = 0;
+    for (let lag = Math.round(sr / 1600); lag < sr / 50; lag++) {
+      let s = 0;
+      for (let i = 0; i < n; i += 2) s += d[from + i] * d[from + i + lag];
+      if (s > best) { best = s; bestLag = lag; }
+    }
+    return { hz: sr / bestLag, wanted: midiHz(midi || 69) };
+  }
 };
 </script>
 </body>
